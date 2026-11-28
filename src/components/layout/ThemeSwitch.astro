@@ -33,8 +33,9 @@ const ICONS = { light: Sun, auto: SunMoon, dark: Moon };
   class:list={[
     'items-center rounded-xl',
     compact
-      ? // Its track shows only while open (theme-track, global.css).
-        'gap-0.5 p-0.5 transition-colors delay-300 theme-track:bg-slate-100 theme-track:delay-0 dark:theme-track:bg-slate-800'
+      ? // Its track shows only while open (theme-track, global.css); the negative margin keeps
+        // the chosen one's edges where the controls beside it have theirs.
+        'gap-0.5 p-0.5 -m-0.5 transition-colors delay-300 theme-track:bg-slate-100 theme-track:delay-0 dark:theme-track:bg-slate-800'
       : 'flex gap-0.5 bg-slate-100 p-1 dark:bg-slate-800',
     className,
   ]}
@@ -54,7 +55,8 @@ const ICONS = { light: Sun, auto: SunMoon, dark: Moon };
               // it. Closing waits a moment, so a pointer passing over on its way doesn't flash it;
               // after a choice by the pointer it closes at once (`data-folded`), before the new
               // choice moves first.
-              'px-2 py-1.5 has-checked:order-first transition-[opacity,visibility,color,background-color,box-shadow] delay-300 in-data-folded:delay-0! not-has-checked:invisible not-has-checked:opacity-0 has-checked:bg-slate-100 dark:has-checked:bg-slate-800 theme-open:visible theme-open:opacity-100 theme-open:delay-0 theme-open:has-checked:bg-white theme-open:has-checked:shadow-sm theme-open:has-checked:ring-1 theme-open:has-checked:ring-slate-200 dark:theme-open:has-checked:bg-slate-700 dark:theme-open:has-checked:ring-slate-600'
+              // As tall and wide as the account link beside it (p-2 around a 16px icon).
+              'p-2 has-checked:order-first transition-[opacity,visibility,color,background-color,box-shadow] delay-300 in-data-folded:delay-0! not-has-checked:invisible not-has-checked:opacity-0 has-checked:bg-slate-100 dark:has-checked:bg-slate-800 theme-open:visible theme-open:opacity-100 theme-open:delay-0 theme-open:has-checked:bg-white theme-open:has-checked:shadow-sm theme-open:has-checked:ring-1 theme-open:has-checked:ring-slate-200 dark:theme-open:has-checked:bg-slate-700 dark:theme-open:has-checked:ring-slate-600'
             : // Raised on the track (lighter than it in dark mode too, so it reads as raised).
               'min-h-10 px-2.5 transition-colors has-checked:bg-white has-checked:shadow-sm has-checked:ring-1 has-checked:ring-slate-200 dark:has-checked:bg-slate-700 dark:has-checked:ring-slate-600',
         ]}
