@@ -42,15 +42,19 @@ test(
     expect(new URL(page.url()).hash).toBe('');
     // The header shows it on every page, without asking the server.
     await page.goto('/');
-    await expect(page.locator('[data-account-link]')).toHaveAttribute('data-signed-in', '');
-    // A link sign-in has no name: the badge shows the email's first letter.
-    await expect(page.locator('[data-account-letter]')).toHaveText(email[0]!.toUpperCase());
+    await expect(page.locator('html')).toHaveAttribute('data-signed-in', '');
+    // A link sign-in has no name: the badge shows the email's first letter, set before the page
+    // draws (src/lib/account-head.mjs).
+    await expect(page.locator('html')).toHaveCSS(
+      '--account-letter',
+      `"${email[0]!.toUpperCase()}"`,
+    );
     await page.goto('/account/');
     await expect(page.getByText(`מחוברים בתור:${email}`)).toBeVisible(ANSWERED);
 
     await page.getByRole('button', { name: 'התנתקות' }).click();
     await expect(page.getByRole('button', { name: 'שלחו לי קישור' })).toBeVisible(ANSWERED);
-    await expect(page.locator('[data-account-link]')).not.toHaveAttribute('data-signed-in');
+    await expect(page.locator('html')).not.toHaveAttribute('data-signed-in');
     // A link works once.
     await page.goto(link);
     await expect(page.getByText('הקישור כבר שימש או שעבר זמנו')).toBeVisible(ANSWERED);

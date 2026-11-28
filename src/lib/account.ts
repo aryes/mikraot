@@ -4,17 +4,14 @@
  * React bindings the page would load for nothing.
  */
 
+// Remembered in this browser while signed in (SIGNED_IN_KEY), so pages can show it without asking
+// the server: the letter on the header's badge (src/lib/account-letter.ts), or nothing when it has
+// none; not the address or the name. Updated each time the account page asks who is signed in.
+import { SIGNED_IN_KEY } from './account-badge.mjs';
 import { accountLetter, badgeLetter } from './account-letter';
 import { ACCOUNT_URL } from './urls';
 
 const API = '/api/auth';
-
-/**
- * Remembered in this browser while signed in, so pages can show it without asking the server: the
- * letter on the header's badge (src/lib/account-letter.ts), or nothing when it has none; not the
- * address or the name. Updated each time the account page asks who is signed in.
- */
-export const SIGNED_IN_KEY = 'signed-in';
 
 export interface Account {
   email: string;

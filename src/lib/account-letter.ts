@@ -5,9 +5,7 @@
  * scripts the site's fonts draw (Hebrew, Latin, Arabic): anything else (a digit, an emoji, another
  * alphabet) gives null, and the badge shows a person icon instead.
  */
-
-// Arabic without the tatweel (U+0640), a stretching stroke rather than a letter.
-const LETTER = /^[\u05D0-\u05EAA-Za-z\u0621-\u063A\u0641-\u064A]$/u;
+import { BADGE_LETTER } from './account-badge.mjs';
 
 /** The first letter of `text` the badge can show, or null. */
 export function badgeLetter(text: string): string | null {
@@ -19,7 +17,8 @@ export function badgeLetter(text: string): string | null {
     .trim()
     .codePointAt(0);
   const first = code === undefined ? '' : String.fromCodePoint(code);
-  return LETTER.test(first) ? first.toUpperCase() : null;
+  const letter = first.toUpperCase();
+  return BADGE_LETTER.test(letter) ? letter : null;
 }
 
 /** The badge's letter for an account: its name's, or its email's when it has no name. */
