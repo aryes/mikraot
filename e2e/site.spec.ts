@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { devVar } from './dev-vars';
 import { LOCAL_ONLY } from './tags';
 import { manageToken } from '../src/server/comment-manage';
 
@@ -893,7 +894,7 @@ test('table headings that share a first word are grouped, so wide tables fit a p
 });
 
 // The link in the owner's new-comment email (src/server/comment-manage.ts), signed here with the
-// local test key (.dev.vars, as CI writes it).
+// local test key (.dev.vars).
 test(
   'the comment management link hides a comment and shows it again',
   LOCAL_ONLY,
@@ -906,7 +907,7 @@ test(
     };
     const comment = await listed();
     expect(comment).toBeDefined();
-    const token = await manageToken('local-test-only', comment?.id ?? 0);
+    const token = await manageToken(devVar('COMMENT_MANAGE_SECRET'), comment?.id ?? 0);
 
     const response = await page.goto(`/comments/manage/?token=${encodeURIComponent(token)}`);
     expect(response?.headers()['x-frame-options']).toBe('DENY');
