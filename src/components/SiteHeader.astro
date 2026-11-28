@@ -37,7 +37,8 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
     </a>
 
     <div class="flex items-center gap-2">
-      <!-- In reading order, right to left: search, the tradition, light or dark (Arye, 2026-11-25), the account. -->
+      <!-- In reading order, right to left: search, the tradition (Arye, 2026-11-25), the account, light or
+           dark. -->
       <button
         type="button"
         data-open-search
@@ -64,9 +65,6 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
       <div hidden data-nusach-switch class="hidden md:flex">
         <NusachSwitch prefix />
       </div>
-      <!-- Light or dark (ThemeSwitch.astro). On phones it is in the menu instead, so the site's
-           name keeps its one line. -->
-      <ThemeSwitch name="theme" compact class="hidden md:flex" />
       <!-- The account page (signing in is optional); while signed in (`data-signed-in` on <html>,
            src/lib/account-head.mjs, src/scripts/account-link.ts), a badge with the account's
            letter, or a person icon when it has none. -->
@@ -88,6 +86,10 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
           </span>
         </span>
       </a>
+      <!-- Light or dark (ThemeSwitch.astro), last: the choices it hides keep their room (opening
+           it moves nothing), which falls at the edge. On phones it is in the menu instead, so the
+           site's name keeps its one line. -->
+      <ThemeSwitch name="theme" compact class="hidden md:flex" />
 
       <!-- Mobile menu: a native disclosure, so it works without JavaScript. -->
       <details class="md:hidden">
