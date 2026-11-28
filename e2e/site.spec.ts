@@ -1065,28 +1065,36 @@ test('in the trope list the last column opens the trope page like the rest of th
   await expect(page).toHaveURL(/\/%D7%98%D7%A4%D7%97%D7%90\/$/);
 });
 
+/** The tradition switch: in the header, or on phones in the menu (opened here). */
+async function nusachSwitch(page: Page, isMobile: boolean) {
+  if (isMobile) await page.getByLabel('תפריט').first().click();
+  return page.getByRole('combobox', { name: 'נוסח' });
+}
+
 test("on the trope song's page, the tradition switch opens the other recording", async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/טעמים/נוסח-אשכנז/');
-  const nusach = page.getByRole('combobox', { name: 'נוסח' });
-  await nusach.selectOption('sephardi');
+  await (await nusachSwitch(page, isMobile)).selectOption('sephardi');
   // A page of videos: the next one can take a while to load on a slow phone.
   const loaded = { timeout: 15_000 };
   await expect(page).toHaveURL(new RegExp(`${encodeURI('/טעמים-בנוסח-בבלי-עירקי/')}$`), loaded);
-  await page.getByRole('combobox', { name: 'נוסח' }).selectOption('ashkenazi');
+  await (await nusachSwitch(page, isMobile)).selectOption('ashkenazi');
   await expect(page).toHaveURL(new RegExp(`${encodeURI('/טעמים/נוסח-אשכנז/')}$`), loaded);
 });
 
 test('the tradition switch names the tropes in the chosen tradition, and remembers it', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/רשימת-הטעמים/אתנחתא/');
   // innerText: the page holds every tradition's name, and shows one.
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('אֶתְנַחְתָּ֑א', { useInnerText: true });
   await expect(page).toHaveTitle('אתנחתא - מקראות');
-  await page.getByRole('combobox', { name: 'נוסח' }).selectOption('sephardi');
+  await (await nusachSwitch(page, isMobile)).selectOption('sephardi');
+  if (isMobile) await page.getByLabel('תפריט').first().click(); // closed again
   await expect(heading).toHaveText('אַתְנָ֑ח', { useInnerText: true });
   await expect(page).toHaveTitle('אתנח - מקראות');
   // Names in the text follow it; the names table keeps every tradition's name.
@@ -1103,7 +1111,8 @@ test('the tradition switch names the tropes in the chosen tradition, and remembe
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('טַרְחָ֖א', {
     useInnerText: true,
   });
-  await expect(page.getByRole('combobox', { name: 'נוסח' })).toHaveValue('sephardi');
+  await expect(await nusachSwitch(page, isMobile)).toHaveValue('sephardi');
+  if (isMobile) await page.getByLabel('תפריט').first().click(); // closed again
   // The trope song's one menu entry leads to the Babylonian/Iraqi recording (Arye, 2026-11-10).
   await expect(page.locator('a[data-sephardi-href]').first()).toHaveAttribute(
     'href',

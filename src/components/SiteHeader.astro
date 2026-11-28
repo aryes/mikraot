@@ -2,8 +2,8 @@
 import { ChevronDown, Home, Menu, Search, UserRound } from 'lucide-react';
 import { menuTree, pointedTitle, site } from '../lib/site';
 import { ACCOUNT_URL } from '../lib/urls';
-import { NUSACH_LABELS, SWITCHABLE } from '../lib/tropes';
 import MenuTitle from './layout/MenuTitle.astro';
+import NusachSwitch from './layout/NusachSwitch.astro';
 import ThemeSwitch from './layout/ThemeSwitch.astro';
 import YadMark from './YadMark.astro';
 
@@ -57,29 +57,13 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
           class="hidden rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-300 after:content-[attr(data-keys)] md:inline"
         ></kbd>
       </button>
-      <!-- The reading tradition for trope names (src/scripts/nusach.ts, which shows it): a native
-           select styled as the search pill beside it, with the menu's arrow; as wide as the
-           chosen name (field-sizing; browsers without it size it to the longest). Its list is
-           styled too where the browser allows (global.css, .nusach-select). -->
-      <label
-        hidden
-        data-nusach-switch
-        title="שמות הטעמים לפי נוסח"
-        class="relative flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-600 dark:text-slate-300 transition-colors hover:bg-slate-200/80 dark:hover:bg-slate-700/80 has-focus-visible:ring-2 has-focus-visible:ring-brand"
-      >
-        <span class="hidden ps-3 text-slate-600 dark:text-slate-400 sm:inline">נוסח:</span>
-        <select
-          aria-label="נוסח שמות הטעמים"
-          class="nusach-select cursor-pointer appearance-none border-0 bg-transparent py-1.5 ps-3 pe-7 text-sm font-medium outline-none field-sizing-content sm:ps-1 dark:scheme-dark"
-        >
-          {SWITCHABLE.map((nusach) => (
-            <option value={nusach} class="dark:bg-slate-800 dark:text-slate-200">
-              {NUSACH_LABELS[nusach]}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={14} className="pointer-events-none absolute end-2 text-slate-400" />
-      </label>
+      <!-- The reading tradition for trope names (NusachSwitch.astro), shown by src/scripts/nusach.ts:
+           without JavaScript it couldn't do anything. On phones it is in the menu instead, so the
+           site's tagline keeps its one line (Arye, 2026-11-28: as phone headers elsewhere keep
+           their settings in the menu). -->
+      <div hidden data-nusach-switch class="hidden md:flex">
+        <NusachSwitch prefix />
+      </div>
       <!-- Light or dark (ThemeSwitch.astro). On phones it is in the menu instead, so the site's
            name keeps its one line. -->
       <ThemeSwitch name="theme" compact class="hidden md:flex" />
@@ -173,11 +157,25 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
               </div>
             );
           })}
-          <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700 px-3 pt-3">
-            <span aria-hidden="true" class="text-base font-bold text-slate-800 dark:text-slate-100">
-              תצוגה
-            </span>
-            <ThemeSwitch name="theme-menu" />
+          <div class="mt-2 space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
+            <div hidden data-nusach-switch class="flex items-center justify-between gap-2 px-3">
+              <span
+                aria-hidden="true"
+                class="text-base font-bold text-slate-800 dark:text-slate-100"
+              >
+                נוסח
+              </span>
+              <NusachSwitch />
+            </div>
+            <div class="flex items-center justify-between gap-2 px-3">
+              <span
+                aria-hidden="true"
+                class="text-base font-bold text-slate-800 dark:text-slate-100"
+              >
+                תצוגה
+              </span>
+              <ThemeSwitch name="theme-menu" />
+            </div>
           </div>
         </nav>
       </details>
