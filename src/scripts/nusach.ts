@@ -1,9 +1,10 @@
 /**
- * The header's reading-tradition switch (src/components/SiteHeader.astro, [data-nusach-switch]):
- * the choice is saved in the browser and shown at once, by the `data-nusach` attribute on <html>
- * that CSS reads (global.css) and by the tab title (BaseLayout.astro's `data-title-*`). The saved
- * choice is applied before the page draws by the inline script in BaseLayout.astro. The switch is
- * hidden until this runs: without JavaScript it couldn't do anything.
+ * The reading-tradition switch (src/components/layout/NusachSwitch.astro, [data-nusach-switch]; in
+ * the header, and on phones in the menu): the choice is saved in the browser and shown at once, by
+ * the `data-nusach` attribute on <html> that CSS reads (global.css) and by the tab title
+ * (BaseLayout.astro's `data-title-*`). The saved choice is applied before the page draws by the
+ * inline script of src/lib/nusach-head.mjs. The switch is hidden until this runs: without
+ * JavaScript it couldn't do anything.
  */
 
 const DEFAULT = 'ashkenazi';
@@ -45,11 +46,19 @@ function apply(nusach: string): void {
 
 applyLinks(root.dataset['nusach'] ?? DEFAULT);
 
-for (const control of document.querySelectorAll<HTMLElement>('[data-nusach-switch]')) {
-  const select = control.querySelector('select');
-  if (!select) continue;
+// In the header, and on phones in the menu: a choice in one shows in the other.
+const selects = [...document.querySelectorAll<HTMLElement>('[data-nusach-switch]')].flatMap(
+  (control) => {
+    const select = control.querySelector('select');
+    if (!select) return [];
+    control.hidden = false;
+    return [select];
+  },
+);
+for (const select of selects) {
   select.value = root.dataset['nusach'] ?? DEFAULT;
   select.addEventListener('change', () => {
+    for (const other of selects) other.value = select.value;
     apply(select.value);
     try {
       if (select.value === DEFAULT) localStorage.removeItem('nusach');
@@ -59,5 +68,4 @@ for (const control of document.querySelectorAll<HTMLElement>('[data-nusach-switc
     }
     followOnPage(select.value); // after saving the choice, which the next page reads
   });
-  control.hidden = false;
 }
