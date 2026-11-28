@@ -85,9 +85,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 10 # normally under 4
       # The Worker's local .dev.vars: Cloudflare's public always-pass Turnstile test key, and the
-      # comment management links' test key (e2e/site.spec.ts signs with it too).
+      # comment management links' test key, new and random on each run so none is written here
+      # (e2e/site.spec.ts reads it to sign with it too, e2e/dev-vars.ts).
       - run: echo 'TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA' > .dev.vars
-      - run: echo 'COMMENT_MANAGE_SECRET=local-test-only' >> .dev.vars
+      - run: echo "COMMENT_MANAGE_SECRET=$(openssl rand -hex 32)" >> .dev.vars
       # Builds the site, resets the local D1 to the fixture data, and serves it in workerd.
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
       - name: Deploy dry run (bundles the Worker, uploads nothing)
@@ -157,7 +158,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         timeout-minutes: 10 # normally under 4
       - run: echo 'TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA' > .dev.vars
-      - run: echo 'COMMENT_MANAGE_SECRET=local-test-only' >> .dev.vars
+      - run: echo "COMMENT_MANAGE_SECRET=$(openssl rand -hex 32)" >> .dev.vars
       # The site in workerd as in production, with the local D1 (fixtures) for the comments API.
       - run: npm run db:local:reset
       - run: npm run build:site
