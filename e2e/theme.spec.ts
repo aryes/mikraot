@@ -129,7 +129,7 @@ test.describe("the header's light/dark toggle", () => {
     await expect(label('כהה')).toBeVisible();
     // The keyboard's focus shows the others: Tab from the control before it.
     await page.mouse.move(640, 600);
-    await page.getByRole('combobox', { name: 'נוסח' }).focus();
+    await page.locator('[data-account-link]').focus();
     await page.keyboard.press('Tab');
     await expect(label('בהירה')).toBeVisible();
   });
