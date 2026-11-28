@@ -4,13 +4,15 @@
  * React bindings the page would load for nothing.
  */
 
+import { accountLetter, badgeLetter } from './account-letter';
 import { ACCOUNT_URL } from './urls';
 
 const API = '/api/auth';
 
 /**
- * Remembered in this browser while signed in (only that: not the address), so pages can show it
- * without asking the server.
+ * Remembered in this browser while signed in, so pages can show it without asking the server: the
+ * letter on the header's badge (src/lib/account-letter.ts), or nothing when it has none; not the
+ * address or the name. Updated each time the account page asks who is signed in.
  */
 export const SIGNED_IN_KEY = 'signed-in';
 
@@ -28,12 +30,21 @@ const asAccount = (data: unknown): Account | null => {
 
 export function remember(account: Account | null): void {
   try {
-    if (account) localStorage.setItem(SIGNED_IN_KEY, '1');
+    if (account) localStorage.setItem(SIGNED_IN_KEY, accountLetter(account) ?? '');
     else localStorage.removeItem(SIGNED_IN_KEY);
   } catch {
     // Storage blocked: the header just doesn't show it.
   }
   document.dispatchEvent(new CustomEvent('account-change'));
+}
+
+/** The letter for the header's badge, remembered while signed in, or null. */
+export function rememberedLetter(): string | null {
+  try {
+    return badgeLetter(localStorage.getItem(SIGNED_IN_KEY) ?? '');
+  } catch {
+    return null;
+  }
 }
 
 export function signedInHere(): boolean {

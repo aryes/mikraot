@@ -43,6 +43,8 @@ test(
     // The header shows it on every page, without asking the server.
     await page.goto('/');
     await expect(page.locator('[data-account-link]')).toHaveAttribute('data-signed-in', '');
+    // A link sign-in has no name: the badge shows the email's first letter.
+    await expect(page.locator('[data-account-letter]')).toHaveText(email[0]!.toUpperCase());
     await page.goto('/account/');
     await expect(page.getByText(`מחוברים בתור:${email}`)).toBeVisible(ANSWERED);
 

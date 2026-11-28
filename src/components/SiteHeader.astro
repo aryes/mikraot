@@ -83,8 +83,8 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
       <!-- Light or dark (ThemeSwitch.astro). On phones it is in the menu instead, so the site's
            name keeps its one line. -->
       <ThemeSwitch name="theme" compact class="hidden md:flex" />
-      <!-- The account page (signing in is optional); marked while signed in
-           (src/scripts/account-link.ts). -->
+      <!-- The account page (signing in is optional); while signed in, a badge with the account's
+           letter, or a person icon when it has none (src/scripts/account-link.ts). -->
       <a
         href={ACCOUNT_URL}
         data-account-link
@@ -92,11 +92,16 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
         title="התחברות"
         class="group/account relative flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 transition-colors hover:bg-slate-200/80 dark:hover:bg-slate-700/80"
       >
-        <UserRound size={16} />
+        <UserRound size={16} className="group-data-signed-in/account:hidden" />
         <span
           aria-hidden="true"
-          class="absolute end-1 top-1 hidden size-2 rounded-full bg-brand-strong ring-2 ring-slate-100 group-data-signed-in/account:block dark:bg-brand dark:ring-slate-800"
-        ></span>
+          class="-m-0.5 hidden size-5 items-center justify-center rounded-full bg-brand-strong text-xs leading-none font-bold text-white group-data-signed-in/account:flex dark:bg-brand dark:text-slate-900"
+        >
+          <span data-account-letter></span>
+          <span data-account-icon class="hidden">
+            <UserRound size={13} />
+          </span>
+        </span>
       </a>
 
       <!-- Mobile menu: a native disclosure, so it works without JavaScript. -->
