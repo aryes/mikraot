@@ -149,7 +149,7 @@ wrangler.jsonc`) signs everyone out; nothing else is lost. Without it the sign-i
   (and the secret). Without the keys the Google button answers "לא הצלחנו להגיע ל־Google"; the
   email link still works. A new client secret (Google shows it only when made): replace both
   places, then delete the old one in the console. Local runs and tests use a stand-in app
-  (`local-test-only` in `.dev.vars`), whose sign-in fails at Google.
+  (random keys in `.dev.vars`, new on each CI run), whose sign-in fails at Google.
 - **Clean-up:** the daily run deletes expired sessions and sign-in links nobody used
   (`removeExpired`); a failure there emails a backup alert.
 - **Delete an account on request** (a learner who can't sign in to delete it themselves; with

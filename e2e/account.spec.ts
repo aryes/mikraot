@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { devVar } from './dev-vars';
 import { LOCAL_ONLY } from './tags';
 
 /**
@@ -74,7 +75,7 @@ test(
     await page.goto('/account/');
     await page.getByRole('button', { name: 'התחברות עם Google' }).click();
     await expect(page.getByText('Google', { exact: true })).toBeVisible(ANSWERED);
-    expect(google?.searchParams.get('client_id')).toBe('local-test-only');
+    expect(google?.searchParams.get('client_id')).toBe(devVar('GOOGLE_CLIENT_ID'));
     expect(google?.searchParams.get('prompt')).toBe('select_account');
     expect(google?.searchParams.get('redirect_uri')).toMatch(/\/api\/auth\/callback\/google$/);
     // Back from Google's page: the button works again.
