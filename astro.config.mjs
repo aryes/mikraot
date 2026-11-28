@@ -5,6 +5,7 @@ import preact from '@astrojs/preact';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, envField, fontProviders } from 'astro/config';
+import { ACCOUNT_HEAD_HASH } from './src/lib/account-head.mjs';
 import { NUSACH_HEAD_HASH } from './src/lib/nusach-head.mjs';
 import { THEME_HEAD_HASH, THEME_PICTURE_HASH } from './src/lib/theme-head.mjs';
 
@@ -86,9 +87,10 @@ export default defineConfig({
           'https://challenges.cloudflare.com',
           'https://cloud.umami.is',
         ],
-        // The inline scripts applying the reader's tradition (src/lib/nusach-head.mjs) and light or
-        // dark (src/lib/theme-head.mjs: the page's, and each dark picture's).
-        hashes: [NUSACH_HEAD_HASH, THEME_HEAD_HASH, THEME_PICTURE_HASH],
+        // The inline scripts applying the reader's tradition (src/lib/nusach-head.mjs), light or
+        // dark (src/lib/theme-head.mjs: the page's, and each dark picture's), and marking the page
+        // signed in (src/lib/account-head.mjs).
+        hashes: [NUSACH_HEAD_HASH, THEME_HEAD_HASH, THEME_PICTURE_HASH, ACCOUNT_HEAD_HASH],
       },
     },
   },

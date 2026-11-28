@@ -83,22 +83,23 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
       <!-- Light or dark (ThemeSwitch.astro). On phones it is in the menu instead, so the site's
            name keeps its one line. -->
       <ThemeSwitch name="theme" compact class="hidden md:flex" />
-      <!-- The account page (signing in is optional); while signed in, a badge with the account's
-           letter, or a person icon when it has none (src/scripts/account-link.ts). -->
+      <!-- The account page (signing in is optional); while signed in (`data-signed-in` on <html>,
+           src/lib/account-head.mjs, src/scripts/account-link.ts), a badge with the account's
+           letter, or a person icon when it has none. -->
       <a
         href={ACCOUNT_URL}
         data-account-link
         aria-label="התחברות"
         title="התחברות"
-        class="group/account relative flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 transition-colors hover:bg-slate-200/80 dark:hover:bg-slate-700/80"
+        class="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 transition-colors hover:bg-slate-200/80 dark:hover:bg-slate-700/80"
       >
-        <UserRound size={16} className="group-data-signed-in/account:hidden" />
+        <UserRound size={16} className="in-data-signed-in:hidden" />
         <span
           aria-hidden="true"
-          class="-m-0.5 hidden size-5 items-center justify-center rounded-full bg-brand-strong text-xs leading-none font-bold text-white group-data-signed-in/account:flex dark:bg-brand dark:text-slate-900"
+          class="-m-0.5 hidden size-5 items-center justify-center rounded-full bg-brand-strong text-xs leading-none font-bold text-white in-data-signed-in:flex dark:bg-brand dark:text-slate-900"
         >
-          <span data-account-letter></span>
-          <span data-account-icon class="hidden">
+          <span class="hidden in-data-account-letter:inline before:content-(--account-letter)"></span>
+          <span class="in-data-account-letter:hidden">
             <UserRound size={13} />
           </span>
         </span>

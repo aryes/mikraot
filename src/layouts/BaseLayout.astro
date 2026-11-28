@@ -6,6 +6,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import { site } from '../lib/site';
 import { isGeneratedOgImage } from '../lib/og';
+import { ACCOUNT_HEAD_SCRIPT } from '../lib/account-head.mjs';
 import { NUSACH_HEAD_SCRIPT } from '../lib/nusach-head.mjs';
 import { THEME_HEAD_SCRIPT } from '../lib/theme-head.mjs';
 import type { Nusach } from '../lib/tropes';
@@ -44,6 +45,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
          between loads) follow; set to the reader's choice by the script after it. -->
     <meta name="color-scheme" content="light" />
     <script is:inline set:html={THEME_HEAD_SCRIPT} />
+    <!-- Signed in, for the header's account badge, before the page draws (src/lib/account-head.mjs). -->
+    <script is:inline set:html={ACCOUNT_HEAD_SCRIPT} />
     <!-- Fonts (astro.config.mjs). Preloaded so they're ready for the first paint (without them a
          line wrapped differently in the fallback font and the text below jumped): Taamey David
          CLM (all text) and Taamey D (the site name). -->
