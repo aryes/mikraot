@@ -128,6 +128,11 @@ const NEW_HERE = new Set([
   // Posts written since the switch: the quizzes (2026-11-18) and accounts (2026-11-29).
   '/דברי-חכמים/',
   '/ואדעך-בשם/',
+  // The section pages, which the footer and the menu link to (2026-11-30).
+  '/הגיה/',
+  '/דקדוק/',
+  '/טעמי-המקרא/',
+  '/קריאות/',
   // All the licences and credits on one page (2026-11-07).
   '/terms/',
 ]);

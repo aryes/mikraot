@@ -146,7 +146,7 @@ test('menu links point to real WordPress URLs', async ({ page, isMobile }) => {
   if (isMobile) await page.getByLabel('תפריט').first().click();
   const menu = page.getByRole('navigation', { name: isMobile ? 'תפריט' : 'ניווט ראשי' });
   // On desktop the page sits in the 'הגיה' dropdown, which opens on hover.
-  if (!isMobile) await menu.getByRole('button', { name: 'הגיה' }).hover();
+  if (!isMobile) await menu.getByRole('button', { name: 'תפריט: הגיה' }).hover();
   const link = menu.getByRole('link', { name: 'מבטא', exact: true });
   await expect(link).toHaveAttribute('href', '/מבטא/');
   await link.click();
@@ -206,9 +206,9 @@ test('sitemap lists every page; the WordPress sitemap URL redirects to it', asyn
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   // 39 pages and posts (the privacy policy since 2026-10-13, the launch post since the switch,
   // קרי וכתיב since 2026-10-22, the trope list and its 29 pages since 2026-10-24, פסק since 2026-10-28, קדמא־זקף קטן since 2026-10-31,
-  // the post on the tradition switch and the trope quiz since 2026-11-05, the terms of use since 2026-11-07, the niqqud quiz since 2026-11-10, the vowel-class and servant quizzes since 2026-11-11, the qamats quiz since 2026-11-12, the dagesh, shva and sign quizzes and the page of all the quizzes since 2026-11-15, the "why" shva and qamats quizzes since 2026-11-16, the quizzes post since 2026-11-18, the accounts post since 2026-11-29), the three month archives and the
+  // the post on the tradition switch and the trope quiz since 2026-11-05, the terms of use since 2026-11-07, the niqqud quiz since 2026-11-10, the vowel-class and servant quizzes since 2026-11-11, the qamats quiz since 2026-11-12, the dagesh, shva and sign quizzes and the page of all the quizzes since 2026-11-15, the "why" shva and qamats quizzes since 2026-11-16, the quizzes post since 2026-11-18, the accounts post since 2026-11-29, the four section pages since 2026-11-30), the three month archives and the
   // category archive, "What's new" (the author archive is noindex).
-  expect(sitemap.match(/<loc>/g)).toHaveLength(89);
+  expect(sitemap.match(/<loc>/g)).toHaveLength(93);
   expect(sitemap).not.toContain('/author/');
 
   const old = await request.get('/sitemap.xml', { maxRedirects: 0 });
@@ -574,6 +574,41 @@ test('pages with vowel points in their address also answer at a short address wi
   }
 });
 
+test('the footer links each section to its page, which lists its lessons', async ({ page }) => {
+  await page.goto('/about/');
+  const sections = page.getByRole('navigation', { name: 'נושאי האתר' }).getByRole('link');
+  await expect(sections).toHaveText(['הגיה', 'דקדוק', 'טעמים', 'קריאות', 'חידונים']);
+  await sections.filter({ hasText: 'דקדוק' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('דקדוק');
+  // A page's sub-pages follow it, indented; the next page is not.
+  const sub = page.locator('.section-pages-sub');
+  await expect(sub.getByRole('link', { name: /^ה׳ הידיעה/ })).toBeVisible();
+  await expect(sub.getByRole('link', { name: /^סמיכות/ })).toHaveCount(0);
+  const lesson = page.getByRole('main').getByRole('link', { name: /^סמיכות/ });
+  await expect(lesson).toContainText('צירופים כמו בית ספר');
+  await lesson.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('סמיכות');
+  // Its trail leads back to the section's page.
+  await expect(
+    page.getByRole('navigation', { name: 'פירורי לחם' }).getByRole('link', { name: 'דקדוק' }),
+  ).toBeVisible();
+});
+
+test('a section page puts only the pages of a group under it, and follows the reading tradition', async ({
+  page,
+}) => {
+  await page.goto('/הגיה/');
+  // דגשים has no page: a row, not a link, with its three pages indented after it.
+  const sub = page.locator('.section-pages-sub');
+  await expect(sub).toHaveText([/^דגש קל/, /^מפיק/, /^דגש חזק/]);
+  await expect(page.locator('.section-pages-group')).toHaveText('דגשים');
+  // The trope song leads to the Sephardi recording when that tradition is chosen.
+  await page.goto('/טעמי-המקרא/');
+  await expect(
+    page.locator('.section-pages').getByRole('link', { name: /^שיר הטעמים/ }),
+  ).toHaveAttribute('data-sephardi-href', '/טעמים-בנוסח-בבלי-עירקי/');
+});
+
 test('menu groups without a page are not links (header and footer)', async ({ page }) => {
   await page.goto('/');
   // Links without an address are reported as broken by crawlers and screen readers.
@@ -587,7 +622,7 @@ test('desktop menus open and close from the keyboard (Enter, Escape) and say so'
   test.skip(isMobile, 'the mobile menu shows every level at once');
   await page.goto('/');
   const menu = page.getByRole('navigation', { name: 'ניווט ראשי' });
-  const group = menu.getByRole('button', { name: 'הגיה' });
+  const group = menu.getByRole('button', { name: 'תפריט: הגיה' });
   const subGroup = menu.getByRole('button', { name: 'דגשים' });
   await expect(group).toHaveAttribute('aria-expanded', 'false');
 
@@ -613,16 +648,16 @@ test('desktop menus open and close from the keyboard (Enter, Escape) and say so'
   await expect(menu.getByRole('link', { name: 'מבטא', exact: true })).toBeHidden();
 
   // A page that is also a group keeps its link, with a separate button for its list.
-  await page.getByRole('button', { name: 'דקדוק' }).click();
+  await page.getByRole('button', { name: 'תפריט: דקדוק' }).click();
   await expect(menu.getByRole('link', { name: 'אותיות השימוש', exact: true })).toBeVisible();
   await menu.getByRole('button', { name: 'תפריט: אותיות השימוש' }).click();
   await expect(menu.getByRole('link', { name: /ה׳ הידיעה/ })).toBeVisible();
   // In a list opened by hovering, Escape returns to the group's button.
   await page.getByRole('heading', { level: 1 }).click();
-  await menu.getByRole('button', { name: 'טעמים', exact: true }).hover();
+  await menu.getByRole('button', { name: 'תפריט: טעמים' }).hover();
   await menu.getByRole('link', { name: 'תפקידי הטעמים', exact: true }).focus();
   await page.keyboard.press('Escape');
-  await expect(menu.getByRole('button', { name: 'טעמים', exact: true })).toBeFocused();
+  await expect(menu.getByRole('button', { name: 'תפריט: טעמים' })).toBeFocused();
 
   // A click elsewhere closes everything.
   await page.getByRole('heading', { level: 1 }).click();
