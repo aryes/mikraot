@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { devVar } from './dev-vars';
 import { LOCAL_ONLY } from './tags';
@@ -594,6 +594,9 @@ test('the footer links each section to its page, which lists its lessons', async
   ).toBeVisible();
 });
 
+/** Where a row starts: its right edge (the pages are right to left). */
+const rowStart = async (row: Locator) => row.evaluate((el) => el.getBoundingClientRect().right);
+
 test('a section page puts only the pages of a group under it, and follows the reading tradition', async ({
   page,
 }) => {
@@ -602,6 +605,11 @@ test('a section page puts only the pages of a group under it, and follows the re
   const sub = page.locator('.section-pages-sub');
   await expect(sub).toHaveText([/^דגש קל/, /^מפיק/, /^דגש חזק/]);
   await expect(page.locator('.section-pages-group')).toHaveText('דגשים');
+  // Indented: its pages start (on the right) short of the group's row.
+  const group = page
+    .locator('.section-pages li')
+    .filter({ has: page.locator('.section-pages-group') });
+  expect(await rowStart(sub.first())).toBeLessThan(await rowStart(group));
   // The trope song leads to the Sephardi recording when that tradition is chosen.
   await page.goto('/טעמי-המקרא/');
   await expect(
