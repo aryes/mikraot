@@ -575,6 +575,60 @@
   margin-bottom: 1.5rem;
 }
 
+/* The archive months and categories on "מה חדש": short links side by side. */
+.wp-content-rendered .archive-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  list-style: none;
+  padding: 0;
+}
+.wp-content-rendered .archive-links li {
+  margin: 0;
+}
+
+/* A section's pages (SectionPages.astro): one row each, its title and the line about it; the pages
+   under another entry indented, with a line along them. */
+.wp-content-rendered .section-pages {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+}
+.wp-content-rendered .section-pages li {
+  margin: 0;
+  border-bottom: 1px solid var(--table-border);
+}
+.wp-content-rendered .section-pages-sub {
+  margin-inline-start: 1rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--table-border);
+}
+.wp-content-rendered .section-pages a,
+.wp-content-rendered .section-pages-group {
+  display: block;
+  padding: 0.75rem 0;
+}
+.wp-content-rendered .section-pages-title {
+  display: block;
+  font-weight: 700;
+}
+.wp-content-rendered .section-pages-group {
+  color: var(--content-heading);
+}
+/* Only the title is underlined on hover, not the line under it (content links underline whole). */
+.wp-content-rendered .section-pages a:hover {
+  text-decoration: none;
+}
+.wp-content-rendered .section-pages a:hover .section-pages-title {
+  text-decoration: underline;
+}
+.wp-content-rendered .section-pages-line {
+  display: block;
+  color: var(--content-text);
+  font-size: calc(var(--content-size) * 0.9);
+  font-weight: 400;
+}
+
 /* List pickers (ListPicker.astro): rows of rounded choices, each after its name. Until the script
    has built them the list is hidden, so it doesn't flash by; without scripts it shows as a plain
    list, and if the script fails it shows after 3 seconds (an animated display). */

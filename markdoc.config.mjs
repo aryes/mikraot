@@ -140,6 +140,11 @@ export default defineMarkdocConfig({
       render: component('./src/components/content/QuizSummary.astro'),
       selfClosing: true,
     },
+    // A menu section's pages (src/components/content/SectionPages.astro), on its own page.
+    'section-pages': {
+      render: component('./src/components/content/SectionPages.astro'),
+      selfClosing: true,
+    },
     // A nested list of links shown as rows of choices (book, then parasha, then reading).
     picker: {
       render: component('./src/components/content/ListPicker.astro'),

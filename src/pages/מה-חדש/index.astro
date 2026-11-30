@@ -1,10 +1,17 @@
 ---
-/** "What's new": every announced update and post, newest first (src/lib/updates.ts). */
+/**
+ * "What's new": every announced update and post, newest first (src/lib/updates.ts), then the posts'
+ * archives by month and their categories (in the footer until 2026-11-30, Arye).
+ */
 import ContentLayout from '../../layouts/ContentLayout.astro';
-import { formatDate } from '../../lib/archive';
-import { getUpdates, site, WHATS_NEW_URL } from '../../lib/site';
+import { archiveMonths, categoryUrl, formatDate } from '../../lib/archive';
+import { getPosts, getUpdates, site, WHATS_NEW_URL } from '../../lib/site';
 
 const updates = await getUpdates();
+const posts = await getPosts();
+const months = archiveMonths(posts.map(({ entry }) => entry.data.date));
+const used = new Set(posts.flatMap(({ entry }) => entry.data.categories));
+const categories = site.categories.filter((c) => used.has(c.slug));
 ---
 
 <ContentLayout documentTitle={`מה חדש - ${site.title}`} title="מה חדש" crumbs={[]}>
@@ -26,6 +33,29 @@ const updates = await getUpdates();
           </li>
         ))}
       </ul>
+    )}
+    {months.length > 0 && (
+      <>
+        <h2>ארכיון</h2>
+        <ul class="archive-links">
+          {months.map((m) => (
+            <li>
+              <a href={m.url}>{m.label}</a>
+            </li>
+          ))}
+        </ul>
+        {categories.length > 0 && (
+          <p>
+            לפי קטגוריה:{' '}
+            {categories.map((c, i) => (
+              <>
+                {i > 0 && ', '}
+                <a href={categoryUrl(c.slug)}>{c.name}</a>
+              </>
+            ))}
+          </p>
+        )}
+      </>
     )}
   </div>
 </ContentLayout>

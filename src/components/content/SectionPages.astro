@@ -1,0 +1,54 @@
+---
+/**
+ * The content tag `{% section-pages /%}`: the pages of the menu section this page heads (הגיה,
+ * דקדוק…), in the menu's order, each with the line search engines show for it (its SEO
+ * description without its leading name, src/lib/section-pages.ts), so the footer's section links
+ * lead somewhere (Arye, 2026-11-30). Pages under another entry (דגש קל under the group דגשים, ה׳
+ * הידיעה under the page אותיות השימוש) are indented under it; a group without a page is a plain
+ * row. Left out of the search index: each line is also on its own page, which a search should find.
+ */
+import { withoutTitle } from '../../lib/section-pages';
+import { getSitePages, menuTree } from '../../lib/site';
+import type { MenuItem } from '../../types';
+import MenuTitle from '../layout/MenuTitle.astro';
+
+const here = decodeURI(Astro.url.pathname);
+const section = menuTree.find((item) => item.url === here);
+if (!section) throw new Error(`section-pages: no top-level menu entry links to ${here}`);
+
+const descriptions = new Map(
+  (await getSitePages()).map(({ entry, url }) => [url, entry.data.seo?.description ?? '']),
+);
+
+interface Row {
+  item: MenuItem;
+  /** The page's line; none for a group without a page. */
+  line: string;
+  sub: boolean;
+}
+/** A menu entry and those under it, as rows. */
+const rowsOf = (item: MenuItem, sub = false): Row[] => [
+  { item, line: item.url ? withoutTitle(descriptions.get(item.url) ?? '') : '', sub },
+  ...(item.children ?? []).flatMap((child) => rowsOf(child, true)),
+];
+const rows = (section.children ?? []).flatMap((item) => rowsOf(item));
+---
+
+<ul class="section-pages" data-pagefind-ignore>
+  {rows.map(({ item, line, sub }) => (
+    <li class:list={[sub && 'section-pages-sub']}>
+      {item.url ? (
+        <a href={item.url} data-sephardi-href={item.sephardiUrl}>
+          <span class="section-pages-title">
+            <MenuTitle item={item} />
+          </span>
+          {line && <span class="section-pages-line">{line}</span>}
+        </a>
+      ) : (
+        <span class="section-pages-title section-pages-group">
+          <MenuTitle item={item} />
+        </span>
+      )}
+    </li>
+  ))}
+</ul>

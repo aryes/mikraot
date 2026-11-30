@@ -8,14 +8,19 @@ const postLink = (page: Page) => page.locator(`main a[href="${POST}"]`).first();
 test('pages show the photo banner with title and breadcrumb trail', async ({ page }) => {
   await page.goto('/טעמים/נוסח-אשכנז/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('טעמים בנוסח אשכנז');
-  // The trail follows the menu; its sections, which have no page, are plain text.
+  // The trail follows the menu; its section links to the section's page (since 2026-11-30).
   const trail = page.getByRole('navigation', { name: 'פירורי לחם' });
   await expect(trail.getByRole('listitem')).toHaveText([
     'ראשי',
     /^\/\s*טעמים$/,
     /^\/\s*טעמים בנוסח אשכנז$/,
   ]);
-  await expect(trail.getByRole('link')).toHaveText(['ראשי']);
+  await expect(trail.getByRole('link')).toHaveText(['ראשי', 'טעמים']);
+  await expect(trail.getByRole('link', { name: 'טעמים' })).toHaveAttribute('href', '/טעמי-המקרא/');
+  // A group without a page (דגשים) stays plain text.
+  await page.goto('/דגש-קל/');
+  await expect(trail.getByRole('listitem')).toHaveText(['ראשי', /הגיה$/, /דגשים$/, /דגש קל$/]);
+  await expect(trail.getByRole('link')).toHaveText(['ראשי', 'הגיה']);
   await page.goto('/ה-הידיעה-וה-השאלה/');
   await expect(trail.getByRole('link', { name: 'אותיות השימוש' })).toHaveAttribute(
     'href',
@@ -44,18 +49,17 @@ test('a post links to its author, category and month archives, each listing it',
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 });
 
-test('the footer lists the archive months and categories', async ({ page }) => {
+test('"מה חדש", linked from the footer, lists the archive months and categories', async ({
+  page,
+}) => {
   await page.goto('/about/');
-  await page
-    .getByRole('navigation', { name: 'ארכיון' })
-    .getByRole('link', { name: 'אוגוסט 2021' })
-    .click();
+  await page.locator('footer').getByRole('link', { name: 'מה חדש', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('מה חדש');
+  await page.getByRole('main').getByRole('link', { name: 'אוגוסט 2021' }).click();
   await expect(page).toHaveURL(/\/2021\/08\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('חודש: אוגוסט 2021');
-  await page
-    .getByRole('navigation', { name: 'קטגוריות' })
-    .getByRole('link', { name: 'חדשות האתר' })
-    .click();
+  await page.goBack();
+  await page.getByRole('main').getByRole('link', { name: 'חדשות האתר', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('קטגוריה: חדשות האתר');
 });
 

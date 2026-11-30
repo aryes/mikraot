@@ -175,6 +175,11 @@ const content = fields.markdoc({
       icon: <SquareCheck />,
       schema: {},
     }),
+    'section-pages': block({
+      label: 'דפי הנושא (מהתפריט)',
+      icon: <ListTree />,
+      schema: {},
+    }),
     picker: wrapper({
       label: 'בורר (רשימה מקוננת)',
       icon: <ListTree />,

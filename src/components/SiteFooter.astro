@@ -2,16 +2,11 @@
 import { ArrowUp } from 'lucide-react';
 import { NewsletterSignup } from './NewsletterSignup';
 import YadMark from './YadMark.astro';
-import { archiveMonths, categoryUrl } from '../lib/archive';
 import { getPosts, getSitePages, menuTree, pointedTitle, site, WHATS_NEW_URL } from '../lib/site';
 
-// The post archives (by month) and categories, as in the live site's sidebar.
 const posts = await getPosts();
-const months = archiveMonths(posts.map(({ entry }) => entry.data.date));
-const used = new Set(posts.flatMap(({ entry }) => entry.data.categories));
-const categories = site.categories.filter((c) => used.has(c.slug));
 // The bottom line, as sites usually have it (2026-10-12): © with the years the site has existed,
-// and the legal and about pages. No second slogan: the tagline is the header's.
+// then מה חדש and the legal and about pages. No second slogan: the tagline is the header's.
 const thisYear = new Date().getFullYear(); // the build's year: updated by the next deploy
 // The first post's year (the site went up with it); just this year if there are none.
 const firstYear = Math.min(thisYear, ...posts.map(({ entry }) => entry.data.date.getFullYear()));
@@ -24,12 +19,14 @@ const legalLinks = [
   { title: 'מדיניות הפרטיות', url: pageUrl.get('privacy-policy') },
   { title: 'אודות', url: pageUrl.get('about') },
 ].filter((link): link is { title: string; url: string } => link.url !== undefined);
-// Top-level menu items that have a page (groups such as הגיה only open a dropdown in the header),
-// except those already in the bottom line (אודות: once is enough; Arye, 2026-10-21).
-const quickLinks = menuTree.filter(
+// The site's sections, each a button to its page (Arye, 2026-11-30: a map of the site's subjects,
+// their names only): the top-level menu items, except those already in the bottom line (אודות:
+// once is enough; Arye, 2026-10-21). The archives and categories are on "מה חדש".
+const sections = menuTree.filter(
   (item): item is (typeof menuTree)[number] & { url: string } =>
     item.url !== null && !legalLinks.some((link) => link.url === item.url),
 );
+const bottomLinks = [{ title: 'מה חדש', url: WHATS_NEW_URL }, ...legalLinks];
 const footerHeading = 'mb-3 border-b border-slate-700 pb-2 text-base font-bold text-white';
 // Taller tap areas on phones (about 24 px; the design review, 2026-10-12), same look.
 const footerLink = 'inline-block py-1 transition-colors hover:text-brand';
@@ -57,62 +54,24 @@ const footerLink = 'inline-block py-1 transition-colors hover:text-brand';
         </div>
       </div>
 
-      <nav aria-labelledby="footer-nav">
-        <h2 id="footer-nav" class={footerHeading}>
-          ניווט מהיר
+      <nav aria-labelledby="footer-sections" class="sm:col-span-3">
+        <h2 id="footer-sections" class={footerHeading}>
+          נושאי האתר
         </h2>
-        <ul class="space-y-2 text-base">
-          <li>
-            <a href="/" class={footerLink}>
-              דף הבית
-            </a>
-          </li>
-          {quickLinks.map((item) => (
-            <li>
-              <a href={item.url} class={footerLink}>
+        {/* On phones two to a row, an odd last one across both; from sm, side by side. */}
+        <ul class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap [&>li:last-child:nth-child(odd)]:col-span-2">
+          {sections.map((item) => (
+            <li class="flex">
+              <a
+                href={item.url}
+                class="w-full rounded-xl border border-slate-500 px-5 py-2.5 text-center text-lg font-bold text-white transition-colors hover:border-brand hover:text-brand"
+              >
                 {item.title}
               </a>
             </li>
           ))}
-          <li>
-            <a href={WHATS_NEW_URL} class={footerLink}>
-              מה חדש
-            </a>
-          </li>
         </ul>
       </nav>
-      {months.length > 0 && (
-        <nav aria-labelledby="footer-archives">
-          <h2 id="footer-archives" class={footerHeading}>
-            ארכיון
-          </h2>
-          <ul class="space-y-2 text-base">
-            {months.map((m) => (
-              <li>
-                <a href={m.url} class={footerLink}>
-                  {m.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-      {categories.length > 0 && (
-        <nav aria-labelledby="footer-categories">
-          <h2 id="footer-categories" class={footerHeading}>
-            קטגוריות
-          </h2>
-          <ul class="space-y-2 text-base">
-            {categories.map((c) => (
-              <li>
-                <a href={categoryUrl(c.slug)} class={footerLink}>
-                  {c.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
     </div>
 
     <div class="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-6 text-sm text-slate-300 sm:flex-row">
@@ -122,7 +81,7 @@ const footerLink = 'inline-block py-1 transition-colors hover:text-brand';
         <span class="whitespace-nowrap">
           © {years} {site.copyright}
         </span>
-        {legalLinks.map((link) => (
+        {bottomLinks.map((link) => (
           <span class="whitespace-nowrap">
             <span aria-hidden="true" class="mx-2 hidden sm:inline">
               ·
