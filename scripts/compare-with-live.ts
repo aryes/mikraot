@@ -125,6 +125,9 @@ const NEW_HERE = new Set([
   '/סימן-הטעם/',
   // The page of all the quizzes (2026-11-15).
   '/חידונים/',
+  // Posts written since the switch: the quizzes (2026-11-18) and accounts (2026-11-29).
+  '/דברי-חכמים/',
+  '/ואדעך-בשם/',
   // All the licences and credits on one page (2026-11-07).
   '/terms/',
 ]);
