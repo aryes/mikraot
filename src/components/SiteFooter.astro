@@ -49,32 +49,36 @@ const footerLink = 'inline-block py-1 transition-colors hover:text-brand';
           אתר מוקדש ללימוד, שיפור והעמקת הקריאה בתנ״ך, כולל דיוקי הגיה, כללי דקדוק, טעמי המקרא
           וקריאות מוקלטות בנוסחים השונים.
         </p>
-        <div class="max-w-md pt-4">
+      </div>
+
+      {/* The sections, and the newsletter's button to their left, level with their links (Arye,
+          2026-11-30: no row of its own); its form, once open, takes a row of its own. */}
+      <div class="flex flex-wrap items-end gap-x-10 gap-y-6 sm:col-span-3 has-[form]:items-start">
+        <nav aria-labelledby="footer-sections" class="min-w-64 flex-1">
+          <h2 id="footer-sections" class={footerHeading}>
+            נושאי האתר
+          </h2>
+          {/* Plain links like the bottom line's (Arye, 2026-11-30: no buttons): on phones a wrapping
+              row with gaps, from sm a dot between them. */}
+          <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm sm:block">
+            {sections.map((item, i) => (
+              <li class="whitespace-nowrap sm:inline">
+                {i > 0 && (
+                  <span aria-hidden="true" class="mx-2 hidden sm:inline">
+                    ·
+                  </span>
+                )}
+                <a href={item.url} class={footerLink}>
+                  {item.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div class="max-w-md has-[form]:max-w-none has-[form]:basis-full [&_form]:max-w-md">
           <NewsletterSignup client:visible headingClass={footerHeading} />
         </div>
       </div>
-
-      <nav aria-labelledby="footer-sections" class="sm:col-span-3">
-        <h2 id="footer-sections" class={footerHeading}>
-          נושאי האתר
-        </h2>
-        {/* Plain links like the bottom line's (Arye, 2026-11-30: no buttons): on phones a wrapping
-            row with gaps, from sm a dot between them. */}
-        <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm sm:block">
-          {sections.map((item, i) => (
-            <li class="whitespace-nowrap sm:inline">
-              {i > 0 && (
-                <span aria-hidden="true" class="mx-2 hidden sm:inline">
-                  ·
-                </span>
-              )}
-              <a href={item.url} class={footerLink}>
-                {item.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </div>
 
     <div class="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800/80 pt-6 text-sm text-slate-300 sm:flex-row">
