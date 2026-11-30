@@ -588,7 +588,7 @@
 }
 
 /* A section's pages (SectionPages.astro): one row each, its title and the line about it; the pages
-   under another entry indented, with a line along them. */
+   under another entry indented. */
 .wp-content-rendered .section-pages {
   list-style: none;
   padding: 0;
@@ -599,14 +599,14 @@
   border-bottom: 1px solid var(--table-border);
 }
 .wp-content-rendered .section-pages-sub {
-  margin-inline-start: 1rem;
-  padding-inline-start: 1rem;
-  border-inline-start: 2px solid var(--table-border);
+  margin-inline-start: 1.5rem;
 }
+/* Padded alike on every side: the hover background (li > a) reaches as far past the text across as
+   it does above and below (Arye, 2026-11-30). */
 .wp-content-rendered .section-pages a,
 .wp-content-rendered .section-pages-group {
   display: block;
-  padding: 0.75rem 0;
+  padding: 0.75rem;
 }
 .wp-content-rendered .section-pages-title {
   display: block;
