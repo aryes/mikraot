@@ -12,6 +12,7 @@
  *    one-click unsubscribe in src/worker.ts) takes the address off the list. Newsletters sent
  *    from Brevo carry Brevo's own unsubscribe link.
  */
+import { UNSUBSCRIBE_PATH } from '../lib/urls';
 import { sendEmail, type BrevoEmail } from './email';
 import { escapeHtml, OWNER_EMAIL } from './notify';
 import { readToken, signToken } from './signing';
@@ -31,8 +32,6 @@ export function newsletterList(value: string | undefined): number | null {
   const id = Number(value);
   return value && Number.isInteger(id) && id > 0 ? id : null;
 }
-/** The welcome email's unsubscribe page (src/pages/newsletter/unsubscribe.astro). */
-export const UNSUBSCRIBE_PATH = '/newsletter/unsubscribe/';
 /** Brevo template "מקראות – אישור הרשמה (עברית)" (a double opt-in template: tag "optin"). */
 export const CONFIRM_TEMPLATE_ID = 5;
 /** Where the confirmation link leads (src/pages/newsletter/confirmed.astro). */
@@ -71,9 +70,10 @@ export const isBlocked = (email: string) => {
 
 /**
  * Whether an address is already on the newsletter list (and not blocked from emails). Any doubt
- * (unknown to Brevo, Brevo down) counts as not subscribed: then a confirmation goes out, as before.
+ * (unknown to Brevo, Brevo down) counts as not subscribed: then a confirmation goes out, as before,
+ * and a signed-in learner's footer offers the sign-up (src/pages/api/newsletter-status.ts).
  */
-async function isSubscribed(
+export async function isSubscribed(
   apiKey: string,
   email: string,
   list: number,

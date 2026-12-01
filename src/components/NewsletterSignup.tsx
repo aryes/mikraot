@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Mail } from 'lucide-react';
+import { Check, Mail } from 'lucide-react';
+import {
+  NEWSLETTER_CHANGE,
+  rememberedSubscription,
+  type Subscribed,
+} from '../lib/newsletter-status';
 import { PRIVACY_POLICY_URL } from '../lib/urls';
 import { Turnstile } from './Turnstile';
 
@@ -82,6 +87,25 @@ export const NewsletterSignup: React.FC<{
   // Closed by its "ביטול" button: focus goes back to the button that opened it.
   const focusOpenButton = useRef(false);
   const statusRef = useRef<HTMLDivElement>(null);
+  // Signed in with an address on the list (src/lib/newsletter-status.ts): no sign-up to offer.
+  // Read after the first render, which matches the page's HTML (built for everyone).
+  const [subscribed, setSubscribed] = useState<Subscribed | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const remembered = rememberedSubscription();
+      setSubscribed(remembered);
+      // The head script's mark hid the button until now (src/lib/account-head.mjs); it follows
+      // what this read, so a stale one can't keep the button hidden.
+      document.documentElement.toggleAttribute('data-newsletter-subscribed', remembered !== null);
+    };
+    read();
+    document.addEventListener(NEWSLETTER_CHANGE, read);
+    window.addEventListener('storage', read);
+    return () => {
+      document.removeEventListener(NEWSLETTER_CHANGE, read);
+      window.removeEventListener('storage', read);
+    };
+  }, []);
 
   // A send that waited for the human check goes out as soon as the check is done.
   useEffect(() => {
@@ -180,12 +204,35 @@ export const NewsletterSignup: React.FC<{
   const boxClass =
     'mt-6 mb-8 rounded-2xl border border-brand/50 bg-brand/10 p-5 dark:border-brand/40 dark:bg-brand/15';
 
+  // Already subscribed (and not mid sign-up here): the front page's invitation goes; the footer
+  // says so, with the way out (Arye, 2026-12-01).
+  if (subscribed && !open) {
+    if (box) return null;
+    return (
+      <section aria-labelledby={title}>
+        {intro}
+        <p className={`flex items-center gap-2 text-sm ${look.text}`}>
+          <Check className="text-brand h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            רשומים לעדכונים באימייל.{' '}
+            <a href={subscribed.unsubscribe} className={look.link}>
+              ביטול ההרשמה
+            </a>
+          </span>
+        </p>
+      </section>
+    );
+  }
   if (!open) {
     return (
       <section
         aria-labelledby={title}
+        // Hidden while the head script marks the account subscribed, until this reads it; not
+        // display:none, which would keep the island from loading (client:visible) to read it.
         className={
-          box ? `${boxClass} flex flex-wrap items-center justify-between gap-4` : undefined
+          box
+            ? `${boxClass} flex flex-wrap items-center justify-between gap-4 in-data-newsletter-subscribed:invisible`
+            : 'in-data-newsletter-subscribed:invisible'
         }
       >
         {intro}

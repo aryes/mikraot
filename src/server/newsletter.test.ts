@@ -6,6 +6,7 @@ import {
   CONFIRM_TEMPLATE_ID,
   emailFromToken,
   isBlocked,
+  isSubscribed,
   NEWSLETTER_LIST_ID,
   newsletterList,
   parseSignup,
@@ -264,6 +265,22 @@ describe('removeFromList', () => {
       '{"code":"invalid_parameter","message":"Contact already removed from list and/or does not exist"}';
     await expect(removeFromList('key', 'a@b.co', answer(gone, 400))).resolves.toBeUndefined();
     await expect(removeFromList('key', 'a@b.co', answer('down', 503))).rejects.toThrow('503 down');
+  });
+});
+
+/** Brevo's answer for a contact on these lists. */
+const onLists = (lists: number[], blocked = false) =>
+  answer(JSON.stringify({ listIds: lists, emailBlacklisted: blocked }), 200);
+
+describe('isSubscribed', () => {
+  const list = NEWSLETTER_LIST_ID;
+
+  it('is true only for a contact on the list and not blocked; any doubt is false', async () => {
+    expect(await isSubscribed('key', 'a@b.co', list, onLists([2, list]))).toBe(true);
+    expect(await isSubscribed('key', 'a@b.co', list, onLists([2]))).toBe(false);
+    expect(await isSubscribed('key', 'a@b.co', list, onLists([list], true))).toBe(false);
+    expect(await isSubscribed('key', 'a@b.co', list, answer('{}', 404))).toBe(false);
+    expect(await isSubscribed('key', 'a@b.co', list, answer('down', 503))).toBe(false);
   });
 });
 

@@ -79,11 +79,17 @@ function auth() {
   return made;
 }
 
-/** The signed-in learner's account id, from the request's session cookie; null if none. */
-export async function signedInUser(request: Request): Promise<string | null> {
-  const session = await auth().api.getSession({ headers: request.headers });
-  return session?.user.id ?? null;
+/** The signed-in learner's account, from the request's session cookie; null if none. */
+async function sessionUser(request: Request) {
+  return (await auth().api.getSession({ headers: request.headers }))?.user ?? null;
 }
+
+/** The signed-in learner's account id; null if none. */
+export const signedInUser = async (request: Request) => (await sessionUser(request))?.id ?? null;
+
+/** The signed-in learner's email; null if none. */
+export const signedInEmail = async (request: Request) =>
+  (await sessionUser(request))?.email ?? null;
 
 /**
  * A visitor's limits (sign-in links, any sign-in request) hold wherever emails are sent. Local

@@ -9,6 +9,7 @@
  * it, so nothing is counted twice. Signing out clears both; the anonymous results show again.
  */
 import { remember, signedInHere } from './account';
+import { forgetSubscription } from './newsletter-status';
 import { addStats, emptyStats, readStats, type QuizStats } from './quiz-stats';
 import { quizKeys, store, stored } from './quiz-storage';
 import { QUIZ_STORAGE } from './quizzes';
@@ -124,6 +125,7 @@ async function syncOnce(): Promise<void> {
     // Signed out elsewhere (or the session ran out): as after signing out here.
     remember(null);
     forgetAccountResults();
+    forgetSubscription();
     return;
   }
   if (!res.ok) throw new Error(`quiz results: ${res.status}`);

@@ -10,6 +10,7 @@ import {
   signOut,
   type Account,
 } from '../lib/account';
+import { forgetSubscription, refreshSubscription } from '../lib/newsletter-status';
 import { forgetAccountResults, syncResults } from '../lib/quiz-sync';
 import { PRIVACY_POLICY_URL } from '../lib/urls';
 import { Turnstile } from './Turnstile';
@@ -93,8 +94,14 @@ export const AccountPanel: React.FC = () => {
           // Signed in from a link: anything left of an earlier account goes first (a sign-out
           // that never reached this browser); then the account's quiz results come here.
           // Signed out: none of an account's stay.
-          if (fresh || !account) forgetAccountResults();
+          if (fresh || !account) {
+            forgetAccountResults();
+            forgetSubscription();
+          }
           if (account) void syncResults();
+          // Whether the account's address gets the newsletter, for the footer; asked on this page
+          // only (each sign-in lands here), not on every page.
+          void refreshSubscription().catch(() => undefined);
           if (account) setView({ kind: 'signed-in', account });
           else if (token)
             setView({
@@ -431,6 +438,7 @@ const SignedIn: React.FC<{
       await signOut();
       remember(null);
       forgetAccountResults();
+      forgetSubscription();
       onSignedOut();
     } catch {
       setError('ההתנתקות לא הצליחה. נסו שוב.');
@@ -446,11 +454,13 @@ const SignedIn: React.FC<{
         await signOut().catch(() => undefined);
         remember(null);
         forgetAccountResults();
+        forgetSubscription();
         onStale();
         return;
       }
       remember(null);
       forgetAccountResults();
+      forgetSubscription();
       onDeleted();
     } catch {
       setError('המחיקה לא הצליחה. נסו שוב.');

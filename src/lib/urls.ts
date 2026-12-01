@@ -44,3 +44,5 @@ export function excerptOf(markdoc: string, words: number): string {
 export const PRIVACY_POLICY_URL = '/privacy-policy/';
 /** Signing in, and the account (src/pages/account.astro). */
 export const ACCOUNT_URL = '/account/';
+/** Leaving the newsletter (src/pages/newsletter/unsubscribe.astro), with a signed token. */
+export const UNSUBSCRIBE_PATH = '/newsletter/unsubscribe/';
