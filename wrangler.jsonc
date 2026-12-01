@@ -97,12 +97,21 @@
       "namespace_id": "1021",
       "simple": { "limit": 120, "period": 60 },
     },
-    // Quiz results sent by one account (src/pages/api/quiz-results.ts): each may rewrite a row per
-    // quiz, so 10 a minute, whatever addresses they come from.
+    // Quiz results asked for or sent by one account (src/pages/api/quiz-results.ts): each quiz page
+    // asks once as it loads and each round adds up to a dozen rows, so 30 a minute, whatever
+    // addresses they come from.
     {
       "name": "QUIZ_SYNC_RATE_LIMIT",
       "namespace_id": "1023",
-      "simple": { "limit": 10, "period": 60 },
+      "simple": { "limit": 30, "period": 60 },
+    },
+    // Finished rounds counted for one account (src/pages/api/quiz-results.ts): 4 a minute (a round
+    // takes most learners a minute or more), against bursts; the day's cap is DAILY_ROUNDS
+    // (src/server/quiz-results.ts). Those over either wait in the browser.
+    {
+      "name": "QUIZ_ROUND_RATE_LIMIT",
+      "namespace_id": "1025",
+      "simple": { "limit": 4, "period": 60 },
     },
   ],
   // Quiz duels (src/server/quiz-duel.ts): one Durable Object per room, kept in its own SQLite
@@ -204,7 +213,12 @@
       {
         "name": "QUIZ_SYNC_RATE_LIMIT",
         "namespace_id": "1024",
-        "simple": { "limit": 10, "period": 60 },
+        "simple": { "limit": 30, "period": 60 },
+      },
+      {
+        "name": "QUIZ_ROUND_RATE_LIMIT",
+        "namespace_id": "1026",
+        "simple": { "limit": 4, "period": 60 },
       },
     ],
   },

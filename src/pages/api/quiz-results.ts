@@ -13,7 +13,7 @@ const json = (data: unknown, status = 200) =>
   });
 
 /**
- * A signed-in browser's quiz results in, the account's other devices' out
+ * A signed-in browser's finished rounds and resets in, the account's results out
  * (src/server/quiz-results.ts, src/lib/quiz-sync.ts).
  */
 export const POST: APIRoute = async ({ request, clientAddress }) => {
@@ -42,5 +42,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
   const upload = parseUpload(body);
   if ('error' in upload) return json(upload, 400);
-  return json(await syncResults(env.DB, userId, upload, new Date()));
+  // Rounds a minute too, each adding a dozen rows: one account can't use up the day's writes.
+  // Those over it aren't counted, and the browser sends them again later.
+  const rounds = [];
+  for (const round of upload.rounds) {
+    // One after another: the limit counts each.
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    if (!(await env.QUIZ_ROUND_RATE_LIMIT.limit({ key: userId })).success) break;
+    rounds.push(round);
+  }
+  return json(await syncResults(env.DB, userId, { ...upload, rounds }, new Date()));
 };

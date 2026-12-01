@@ -1,38 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { addStats, emptyStats, hardest, readStats, recordAnswer, recordRound } from './quiz-stats';
+import { addStats, emptyStats, hardest, readStats, roundStats } from './quiz-stats';
 
 /** The answers a quiz knows: all but one dropped since the stats were saved. */
 const known = (id: string) => id !== 'gone';
 
+/** A round of one answer, asked `times` times, always right or always wrong. */
+const round = (id: string, correct: boolean, times: number) =>
+  roundStats(
+    Array.from({ length: times }, () => ({ answer: id, correct })),
+    'none',
+  );
+
 describe('quiz stats', () => {
-  it('count answers, misses by answer, rounds and the best round', () => {
-    let stats = emptyStats();
-    stats = recordAnswer(stats, 'מונח', true, 10);
-    stats = recordAnswer(stats, 'מהפך', false, null);
-    stats = recordRound(recordRound(stats, 7, 10), 4, null);
-    expect(stats).toEqual({
-      rounds: 2,
-      asked: 2,
+  it('count a finished round: its answers, misses by answer, and its score as the best', () => {
+    const answers = [
+      { answer: 'מונח', correct: true },
+      { answer: 'מהפך', correct: false },
+      { answer: 'מונח', correct: false },
+    ];
+    expect(roundStats(answers, '10')).toEqual({
+      rounds: 1,
+      asked: 3,
       right: 1,
-      best: 7,
-      answers: { מונח: { asked: 1, missed: 0 }, מהפך: { asked: 1, missed: 1 } },
-      byLimit: {
-        '10': { rounds: 1, asked: 1, right: 1, best: 7 },
-        none: { rounds: 1, asked: 1, right: 0, best: 4 },
-      },
+      best: 1,
+      answers: { מונח: { asked: 2, missed: 1 }, מהפך: { asked: 1, missed: 1 } },
+      byLimit: { '10': { rounds: 1, asked: 3, right: 1, best: 1 } },
     });
   });
 
   it('name the answers missed most, once asked often enough', () => {
-    let stats = emptyStats();
-    const answer = (id: string, correct: boolean, times: number) => {
-      for (let i = 0; i < times; i++) stats = recordAnswer(stats, id, correct, null);
-    };
-    answer('מונח', false, 2); // asked twice only: not yet
-    answer('מהפך', false, 3);
-    answer('פשטא', true, 3);
-    answer('פשטא', false, 1);
-    answer('קדמא', true, 5);
+    const stats = [
+      round('מונח', false, 2), // asked twice only: not yet
+      round('מהפך', false, 3),
+      round('פשטא', true, 3),
+      round('פשטא', false, 1),
+      round('קדמא', true, 5),
+    ].reduce(addStats, emptyStats());
     expect(hardest(stats)).toEqual(['מהפך', 'פשטא']);
   });
 
@@ -57,22 +60,25 @@ describe('quiz stats', () => {
 });
 
 describe('addStats', () => {
-  it("adds two devices' results: counts summed, the better best", () => {
-    const a = recordRound(recordAnswer(emptyStats(), 'x', true, null), 8, null);
-    const b = recordRound(
-      recordAnswer(recordAnswer(emptyStats(), 'x', false, 5), 'y', true, 5),
-      6,
-      5,
+  it('adds two results: counts summed, the better best', () => {
+    const a = roundStats([{ answer: 'x', correct: true }], 'none');
+    const b = roundStats(
+      [
+        { answer: 'x', correct: false },
+        { answer: 'y', correct: true },
+        { answer: 'y', correct: true },
+      ],
+      '5',
     );
     expect(addStats(a, b)).toEqual({
       rounds: 2,
-      asked: 3,
-      right: 2,
-      best: 8,
-      answers: { x: { asked: 2, missed: 1 }, y: { asked: 1, missed: 0 } },
+      asked: 4,
+      right: 3,
+      best: 2,
+      answers: { x: { asked: 2, missed: 1 }, y: { asked: 2, missed: 0 } },
       byLimit: {
-        none: { rounds: 1, asked: 1, right: 1, best: 8 },
-        '5': { rounds: 1, asked: 2, right: 1, best: 6 },
+        none: { rounds: 1, asked: 1, right: 1, best: 1 },
+        '5': { rounds: 1, asked: 3, right: 2, best: 2 },
       },
     });
     expect(addStats(a, emptyStats())).toEqual(a);

@@ -81,6 +81,8 @@ declare module 'cloudflare:workers' {
     AUTH_API_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
     /** Per-account limit on sending quiz results (src/pages/api/quiz-results.ts). */
     QUIZ_SYNC_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
+    /** Per-account limit on finished quiz rounds counted (the same file). */
+    QUIZ_ROUND_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   };
 }
 
