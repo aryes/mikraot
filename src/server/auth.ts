@@ -11,7 +11,9 @@
  * and the part after `#` never reaches a server's logs or the site's statistics.
  *
  * Kept as little as possible: no IP address or browser in a session, no Google tokens (the site
- * never calls Google for the learner) or profile picture, and sign-in links stored hashed for their 10 minutes.
+ * never calls Google for the learner), of the profile picture only the address of a Google one
+ * (for the header's badge: src/server/account-picture.ts; Arye, 2026-12-01), and sign-in links
+ * stored hashed for their 10 minutes.
  */
 import { betterAuth, type BetterAuthOptions, type D1Database } from 'better-auth';
 import { magicLink } from 'better-auth/plugins/magic-link';
@@ -19,6 +21,7 @@ import { magicLink } from 'better-auth/plugins/magic-link';
 import type { BrevoEmail } from './email';
 import { escapeHtml, OWNER_EMAIL } from './notify';
 import { ACCOUNT_URL } from '../lib/urls';
+import { googlePicture } from './account-picture';
 
 /** Where the API is (src/server/auth-route.ts, answered by src/worker.ts): Better Auth's default. */
 export const AUTH_BASE_PATH = '/api/auth';
@@ -99,16 +102,19 @@ export function authOptions(settings: AuthSettings) {
     // Google asks which of its accounts each time: a shared computer may be signed in to someone
     // else's.
     ...(google && {
-      socialProviders: { google: { ...google, prompt: 'select_account' as const } },
+      // Its name and picture are taken again at each sign-in (the site has no way to edit them).
+      socialProviders: {
+        google: { ...google, prompt: 'select_account' as const, overrideUserInfoOnSignIn: true },
+      },
     }),
     // A sign-in with Google that fails comes back to the account page (with `?error=`), not to
     // Better Auth's own error page.
     onAPIError: { errorURL: ACCOUNT_URL },
     databaseHooks: {
-      // Of a provider's profile, the email and name only: not the picture's address.
+      // Of a provider's profile, the email, the name and a Google picture's address.
       user: {
-        create: { before: (user) => Promise.resolve({ data: { ...user, image: null } }) },
-        update: { before: (user) => Promise.resolve({ data: { ...user, image: null } }) },
+        create: { before: (user) => Promise.resolve({ data: withGooglePicture(user) }) },
+        update: { before: (user) => Promise.resolve({ data: withGooglePicture(user, true) }) },
       },
       session: {
         create: {
@@ -132,6 +138,18 @@ export function authOptions(settings: AuthSettings) {
       }),
     ],
   } satisfies BetterAuthOptions;
+}
+
+/**
+ * A user's fields with only a Google picture's address kept (an update without one is left as
+ * is), and never a new email: Google's sign-in (overrideUserInfoOnSignIn) would write its current
+ * address over the account's, and the site has no way to change one.
+ */
+function withGooglePicture<T extends object>(user: T, update = false): T {
+  const kept = { ...user };
+  if ('image' in kept) kept.image = googlePicture(kept.image);
+  if (update) Reflect.deleteProperty(kept, 'email');
+  return kept;
 }
 
 /** A provider's tokens, never used by the site, are not kept. */

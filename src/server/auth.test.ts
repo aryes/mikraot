@@ -38,7 +38,7 @@ describe('authOptions', () => {
     expect(authOptions(settings)).not.toHaveProperty('socialProviders');
     const google = { clientId: 'id', clientSecret: 'secret' };
     expect(authOptions({ ...settings, google }).socialProviders).toEqual({
-      google: { ...google, prompt: 'select_account' },
+      google: { ...google, prompt: 'select_account', overrideUserInfoOnSignIn: true },
     });
   });
 
@@ -81,9 +81,20 @@ describe('authOptions', () => {
       updatedAt: now,
       image: 'https://example.com/me.jpg',
     });
+    // Only a Google picture's address is kept.
     expect(user.data).toMatchObject({ name: 'A', image: null });
+    const google = 'https://lh3.googleusercontent.com/a/abc=s96-c';
+    expect((await hooks.user.update.before({ image: google })).data).toMatchObject({
+      image: google,
+    });
     const changed = await hooks.user.update.before({ image: 'https://example.com/me.jpg' });
     expect(changed.data).toMatchObject({ image: null });
+    // Google's sign-in never changes the account's address.
+    expect(
+      (await hooks.user.update.before({ email: 'new@example.com', name: 'B' })).data,
+    ).not.toHaveProperty('email');
+    // An update that doesn't touch the picture leaves it.
+    expect((await hooks.user.update.before({ name: 'B' })).data).not.toHaveProperty('image');
   });
 });
 

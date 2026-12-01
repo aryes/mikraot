@@ -67,7 +67,7 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
       </div>
       <!-- The account page (signing in is optional); while signed in (`data-signed-in` on <html>,
            src/lib/account-head.mjs, src/scripts/account-link.ts), a badge with the account's
-           letter, or a person icon when it has none. -->
+           Google picture, else its letter, or a person icon when it has neither. -->
       <a
         href={ACCOUNT_URL}
         data-account-link
@@ -78,10 +78,10 @@ const linkOrText = (url: string | null) => (url ? 'a' : 'span');
         <UserRound size={16} className="in-data-signed-in:hidden" />
         <span
           aria-hidden="true"
-          class="-m-0.5 hidden size-5 items-center justify-center rounded-full bg-brand-strong text-xs leading-none font-bold text-white in-data-signed-in:flex dark:bg-brand dark:text-slate-900"
+          class="-m-0.5 hidden size-5 items-center justify-center rounded-full bg-brand-strong bg-cover bg-center text-xs leading-none font-bold text-white in-data-signed-in:flex in-data-account-picture:bg-(image:--account-picture) dark:bg-brand dark:text-slate-900"
         >
           <span class="hidden in-data-account-letter:inline before:content-(--account-letter)"></span>
-          <span class="in-data-account-letter:hidden">
+          <span class="in-data-account-letter:hidden in-data-account-picture:hidden">
             <UserRound size={13} />
           </span>
         </span>
