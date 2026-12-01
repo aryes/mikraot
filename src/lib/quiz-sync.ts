@@ -108,6 +108,7 @@ export function syncResults(reset: readonly string[] = []): Promise<void> {
 
 async function syncOnce(): Promise<void> {
   const known = seenResets();
+  const me = device();
   const seen = known ?? {};
   const reset = pendingResets();
   const quizzes = Object.fromEntries(
@@ -119,25 +120,32 @@ async function syncOnce(): Promise<void> {
   const res = await fetch(API, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ device: device(), quizzes, reset }),
+    body: JSON.stringify({ device: me, quizzes, reset }),
   });
+  // The answer is of this sign-in, unless signed out meanwhile, or out and in again (here or in
+  // another tab): signing out forgot this browser's name. An earlier sign-in's answer would write
+  // its resets seen back (the next sync would then send this browser's empty row over the
+  // account's instead of taking it back), its other devices' results (maybe another account's),
+  // and drop resets the new sign-in has yet to send.
+  const current = () => signedInHere() && stored(DEVICE_KEY) === me;
   if (res.status === 401) {
     // Signed out elsewhere (or the session ran out): as after signing out here.
-    remember(null);
-    forgetAccountResults();
-    forgetSubscription();
+    if (current()) {
+      remember(null);
+      forgetAccountResults();
+      forgetSubscription();
+    }
     return;
   }
   if (!res.ok) throw new Error(`quiz results: ${res.status}`);
-  // Signed out meanwhile: nothing of the account comes back into this browser.
-  if (!signedInHere()) return;
+  if (!current()) return;
   // Confirmed: those resets are done (any made meanwhile stay pending).
   store(
     PENDING_KEY,
     pendingResets().filter((quiz) => !reset.includes(quiz)),
   );
   const answer: unknown = await res.json();
-  if (!signedInHere()) return;
+  if (!current()) return;
   // Another tab took this browser's row back meanwhile: taking it again would count it twice.
   const adopt = !known && seenResets() === null;
   const given = answer && typeof answer === 'object' ? Reflect.get(answer, 'quizzes') : undefined;
