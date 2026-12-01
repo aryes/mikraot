@@ -87,6 +87,12 @@ async function sessionUser(request: Request) {
 /** The signed-in learner's account id; null if none. */
 export const signedInUser = async (request: Request) => (await sessionUser(request))?.id ?? null;
 
+/** The signed-in learner's picture address (null if none), or null if not signed in. */
+export const signedInPicture = async (request: Request) => {
+  const user = await sessionUser(request);
+  return user ? { image: user.image ?? null } : null;
+};
+
 /** The signed-in learner's email; null if none. */
 export const signedInEmail = async (request: Request) =>
   (await sessionUser(request))?.email ?? null;

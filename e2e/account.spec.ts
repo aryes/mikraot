@@ -228,3 +228,51 @@ test(
     await expect(footer.getByRole('button', { name: 'הרשמה לעדכונים באימייל' })).toBeVisible();
   },
 );
+
+test('the account picture answers only a signed-in learner', async ({ request }) => {
+  expect((await request.get('/api/account-picture/')).status()).toBe(401);
+  const fromElsewhere = { headers: { 'Sec-Fetch-Site': 'cross-site' } };
+  expect((await request.get('/api/account-picture/', fromElsewhere)).status()).toBe(403);
+});
+
+test(
+  "the header's badge shows a kept Google picture instead of the letter, until signing out",
+  LOCAL_ONLY,
+  async ({ page }) => {
+    const html = page.locator('html');
+    const asked = page.waitForResponse(
+      (res) => res.url().endsWith('/api/account-picture/'),
+      ANSWERED,
+    );
+    await page.goto(await askForLink(page, address('pictured')));
+    // An email-link account has no picture.
+    expect((await asked).status()).toBe(204);
+    // As the account page keeps a Google account's (src/lib/account.ts): a 1-pixel PNG.
+    const picture =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    await page.evaluate((data) => localStorage.setItem('account-picture', data), picture);
+    await page.goto('/');
+    // Set before the page draws (src/lib/account-head.mjs), in place of the letter.
+    await expect(html).toHaveAttribute('data-account-picture', '');
+    await expect(html).not.toHaveAttribute('data-account-letter');
+    const badge = page.locator('[data-account-link] > span[aria-hidden="true"]');
+    await expect(badge).toHaveCSS('background-image', `url("${picture}")`);
+    // Anything else kept there is ignored: the letter shows.
+    await page.evaluate(() => localStorage.setItem('account-picture', 'javascript:alert(1)'));
+    await page.reload();
+    await expect(html).not.toHaveAttribute('data-account-picture');
+    await expect(html).toHaveAttribute('data-account-letter', '');
+    // Signing out forgets it (kept again once the account page has asked, which here clears it).
+    const again = page.waitForResponse(
+      (res) => res.url().endsWith('/api/account-picture/'),
+      ANSWERED,
+    );
+    await page.goto('/account/');
+    await again;
+    await page.evaluate((data) => localStorage.setItem('account-picture', data), picture);
+    await page.getByRole('button', { name: 'התנתקות' }).click();
+    await expect(page.getByRole('button', { name: 'שלחו לי קישור' })).toBeVisible(ANSWERED);
+    expect(await page.evaluate(() => localStorage.getItem('account-picture'))).toBeNull();
+    await expect(html).not.toHaveAttribute('data-account-picture');
+  },
+);

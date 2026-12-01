@@ -7,7 +7,7 @@
 // Remembered in this browser while signed in (SIGNED_IN_KEY), so pages can show it without asking
 // the server: the letter on the header's badge (src/lib/account-letter.ts), or nothing when it has
 // none; not the address or the name. Updated each time the account page asks who is signed in.
-import { SIGNED_IN_KEY } from './account-badge.mjs';
+import { PICTURE_DATA, PICTURE_KEY, SIGNED_IN_KEY } from './account-badge.mjs';
 import { accountLetter, badgeLetter } from './account-letter';
 import { ACCOUNT_URL } from './urls';
 
@@ -28,7 +28,10 @@ const asAccount = (data: unknown): Account | null => {
 export function remember(account: Account | null): void {
   try {
     if (account) localStorage.setItem(SIGNED_IN_KEY, accountLetter(account) ?? '');
-    else localStorage.removeItem(SIGNED_IN_KEY);
+    else {
+      localStorage.removeItem(SIGNED_IN_KEY);
+      localStorage.removeItem(PICTURE_KEY);
+    }
   } catch {
     // Storage blocked: the header just doesn't show it.
   }
@@ -42,6 +45,52 @@ export function rememberedLetter(): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The account's Google picture for the header's badge, as a data: address, kept while signed in
+ * (src/server/account-picture.ts; Arye, 2026-12-01), or null to show the letter.
+ */
+export function rememberPicture(picture: string | null): void {
+  try {
+    if (picture && PICTURE_DATA.test(picture)) localStorage.setItem(PICTURE_KEY, picture);
+    else localStorage.removeItem(PICTURE_KEY);
+  } catch {
+    // Storage blocked or full: the badge shows the letter.
+  }
+  document.dispatchEvent(new CustomEvent('account-change'));
+}
+
+/** The kept picture, while signed in, or null. */
+export function rememberedPicture(): string | null {
+  try {
+    const picture = localStorage.getItem(PICTURE_KEY);
+    return signedInHere() && picture && PICTURE_DATA.test(picture) ? picture : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A small picture as a data: address (at most 30 kB: one string is quick enough). */
+async function asDataAddress(blob: Blob): Promise<string> {
+  let binary = '';
+  for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
+
+/**
+ * Asks for the account's picture (src/pages/api/account-picture.ts, which fetches it from Google)
+ * and keeps it: from the account page, whenever it opens signed in (each sign-in lands there).
+ * None (an email-link account): the letter.
+ */
+export async function refreshPicture(): Promise<void> {
+  const res = await fetch('/api/account-picture/', { credentials: 'same-origin' });
+  if (res.status === 204 || res.status === 401) return rememberPicture(null);
+  // Can't tell (offline, rate limit): what was kept stays.
+  if (!res.ok) return;
+  const picture = await asDataAddress(await res.blob());
+  // Signed out meanwhile: nothing of the account is kept.
+  if (signedInHere()) rememberPicture(picture);
 }
 
 export function signedInHere(): boolean {

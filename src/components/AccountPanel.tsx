@@ -4,7 +4,9 @@ import {
   currentAccount,
   deleteAccount,
   googleSignInUrl,
+  refreshPicture,
   remember,
+  rememberPicture,
   requestLink,
   signInWithToken,
   signOut,
@@ -97,11 +99,14 @@ export const AccountPanel: React.FC = () => {
           if (fresh || !account) {
             forgetAccountResults();
             forgetSubscription();
+            rememberPicture(null);
           }
           if (account) void syncResults();
           // Whether the account's address gets the newsletter, for the footer; asked on this page
           // only (each sign-in lands here), not on every page.
           void refreshSubscription().catch(() => undefined);
+          // The badge's picture likewise (a Google account's; Arye, 2026-12-01).
+          if (account) void refreshPicture().catch(() => undefined);
           if (account) setView({ kind: 'signed-in', account });
           else if (token)
             setView({
