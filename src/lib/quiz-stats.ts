@@ -1,17 +1,22 @@
 /**
  * A learner's results over time in one quiz (Arye, 2026-11-10: "save quiz statistics for the
  * user"): rounds played, right answers, the best round, and for each answer how often it was asked
- * and missed. Kept in the browser like the level and the recent questions, and in the account
- * when signed in (src/lib/quiz-sync.ts, since 2026-11-18). Pure functions; src/components/Quiz.tsx stores and shows them.
- * Also kept apart for each time limit (Arye, 2026-11-15: rounds with different limits are results
- * of their own), for the page of all the quizzes (src/components/QuizSummary.tsx).
+ * and missed. Only finished rounds count (Arye, 2026-12-02), each added once it ends: signed out,
+ * to the browser's, like the level and the recent questions; signed in, to the account's, kept
+ * only on the server (src/lib/quiz-sync.ts, src/server/quiz-results.ts). Pure functions;
+ * src/components/Quiz.tsx stores and shows them. Also kept apart for each time limit (Arye,
+ * 2026-11-15: rounds with different limits are results of their own), for the page of all the
+ * quizzes (src/components/QuizSummary.tsx).
  */
 import { TIME_LIMITS } from './quiz';
 
 /** Rounds, answers and the best round, overall or with one time limit. */
 export interface Tally {
   rounds: number;
-  /** Questions answered, and answered right, in finished and unfinished rounds alike. */
+  /**
+   * Questions answered, and answered right, in finished rounds (before 2026-12-02, in a browser's
+   * results, also in unfinished ones).
+   */
   asked: number;
   right: number;
   /** The best score of a finished round, out of its size. */
@@ -86,50 +91,23 @@ function readTally(saved: unknown): Tally {
   };
 }
 
-/** The stats with one tally changed: the overall one and the time limit's. */
-function tallied(
-  stats: QuizStats,
-  limit: number | null,
-  change: (tally: Tally) => Tally,
-): QuizStats {
-  const key = limitKey(limit);
-  return {
-    ...stats,
-    ...change(stats),
-    byLimit: { ...stats.byLimit, [key]: change(stats.byLimit[key] ?? emptyTally()) },
-  };
+/** One question of a round: its right answer, and whether the learner chose it. */
+export interface RoundAnswer {
+  answer: string;
+  correct: boolean;
 }
 
-/** The stats after one answer, with this time limit. */
-export function recordAnswer(
-  stats: QuizStats,
-  answer: string,
-  correct: boolean,
-  limit: number | null,
-): QuizStats {
-  const entry = stats.answers[answer] ?? { asked: 0, missed: 0 };
-  return {
-    ...tallied(stats, limit, (tally) => ({
-      rounds: tally.rounds,
-      asked: tally.asked + 1,
-      right: tally.right + (correct ? 1 : 0),
-      best: tally.best,
-    })),
-    answers: {
-      ...stats.answers,
-      [answer]: { asked: entry.asked + 1, missed: entry.missed + (correct ? 0 : 1) },
-    },
-  };
+/** A finished round's results, as stats of their own, with this time limit (`limitKey`). */
+export function roundStats(answers: readonly RoundAnswer[], limit: string): QuizStats {
+  const right = answers.filter(({ correct }) => correct).length;
+  const tally = { rounds: 1, asked: answers.length, right, best: right };
+  const counts: QuizStats['answers'] = {};
+  for (const { answer, correct } of answers) {
+    const entry = counts[answer] ?? { asked: 0, missed: 0 };
+    counts[answer] = { asked: entry.asked + 1, missed: entry.missed + (correct ? 0 : 1) };
+  }
+  return { ...tally, answers: counts, byLimit: { [limit]: { ...tally } } };
 }
-
-/** The stats after a finished round with this score and time limit. */
-export const recordRound = (stats: QuizStats, score: number, limit: number | null): QuizStats =>
-  tallied(stats, limit, (tally) => ({
-    rounds: tally.rounds + 1,
-    asked: tally.asked,
-    right: tally.right,
-    best: Math.max(tally.best, score),
-  }));
 
 /** Asked at least this often before an answer counts among the hardest: one miss means little. */
 export const MIN_ASKED = 3;
@@ -158,10 +136,7 @@ const addTally = (a: Tally, b: Tally): Tally => ({
   best: Math.max(a.best, b.best),
 });
 
-/**
- * Results from two places together: this browser's and the account's other devices'
- * (src/lib/quiz-sync.ts). Each device keeps only its own, so nothing is counted twice.
- */
+/** Results from two places together: counts added, the better best. */
 export function addStats(a: QuizStats, b: QuizStats): QuizStats {
   const answers = { ...a.answers };
   for (const [id, entry] of Object.entries(b.answers)) {

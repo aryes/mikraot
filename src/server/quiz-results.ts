@@ -1,46 +1,67 @@
 /**
- * Quiz results kept in a learner's account (migrations/0007_quiz_progress.sql; Arye, 2026-11-18:
- * quiz results are what syncs first). A signed-in browser sends the results played on it while
- * signed in (src/lib/quiz-sync.ts) and gets back the sum of the account's other devices', which it
- * shows added to its own: each device's row is replaced, never added to, so sending again counts
- * nothing twice. Results played signed out stay in the browser, never in an account (Arye,
+ * Quiz results kept in a learner's account (migrations/0008_quiz_totals.sql; accounts since
+ * 2026-11-18). A signed-in browser sends each finished round once it ends (src/lib/quiz-sync.ts)
+ * and keeps nothing of it once it is counted: the results are only here (Arye, 2026-12-02). Each
+ * round adds to the account's sums in SQL, so rounds arriving together (two tabs, two devices)
+ * can't overwrite each other; a round has a random id, so one sent again (its first answer lost on
+ * the way) counts once. Results played signed out stay in the browser, never in an account (Arye,
  * 2026-11-21: on a shared computer they may be someone else's).
  */
-import { addStats, emptyStats, readStats, type QuizStats } from '../lib/quiz-stats';
+import {
+  addStats,
+  emptyStats,
+  LIMIT_KEYS,
+  readStats,
+  roundStats,
+  type QuizStats,
+  type RoundAnswer,
+} from '../lib/quiz-stats';
 import { QUIZ_STORAGE } from '../lib/quizzes';
 
-/** A request is ten or so quizzes' results: far below this. */
-export const MAX_BODY_BYTES = 200_000;
-/** Answers kept per quiz (the largest quiz has a few dozen). */
-const MAX_ANSWERS = 100;
+/** A request is at most MAX_ROUNDS rounds of a few dozen answers: far below this. */
+export const MAX_BODY_BYTES = 50_000;
+/** Rounds in one request; a browser with more waiting sends them in turn. */
+export const MAX_ROUNDS = 10;
+/** Questions in one round: ten in every quiz (buildRound in src/lib/quiz.ts). */
+const MAX_QUESTIONS = 10;
 /**
- * Browsers per quiz in one account: enough for anyone, and a bound on what one account stores.
- * A new one beyond it replaces the one heard from longest ago.
+ * Rounds counted per account in a day (by their ids): a learner plays a few dozen at most; each adds
+ * about 13 rows, so one account can't take much of the free plan's 100,000 row writes a day. Those
+ * over it wait in the browser for the next day.
  */
-export const MAX_DEVICES = 20;
+export const DAILY_ROUNDS = 200;
+/** How long a round's id is kept, against counting it twice. */
+export const ROUND_IDS_DAYS = 30;
 
 const QUIZZES: ReadonlySet<string> = new Set(Object.values(QUIZ_STORAGE).map((q) => q.storage));
-const DEVICE = /^[\w-]{22}$/;
+const ROUND_ID = /^[\w-]{22}$/;
+
+/** A finished round, as a browser sends it. */
+export interface Round {
+  /** Random, made by the browser for this round. */
+  id: string;
+  quiz: string;
+  /** Its time limit (`limitKey` in src/lib/quiz-stats.ts). */
+  limit: string;
+  answers: RoundAnswer[];
+}
 
 export interface Upload {
-  /** The browser's own name for itself (src/lib/quiz-sync.ts). */
-  device: string;
-  /**
-   * Each quiz's results played in this browser while signed in, and the latest reset of it this
-   * browser has seen: '' if none, null if it hasn't synced since signing in (then nothing is
-   * written: the browser takes its row back first, `mine`, and sends the two added together).
-   */
-  quizzes: Record<string, { stats: QuizStats; seen: string | null }>;
-  /** Quizzes whose results the learner just cleared, on every device. */
+  /** Quizzes whose results the learner cleared, applied before the rounds. */
   reset: string[];
+  rounds: Round[];
+  /** Rounds that can't be (an earlier version's, or changed by hand): never counted. */
+  refused: string[];
 }
 
 export interface Answer {
+  /** Each quiz the account has results of. */
+  quizzes: Record<string, QuizStats>;
   /**
-   * For each quiz the account has: this device's results as kept, the other devices', and its
-   * latest reset.
+   * The request's rounds the browser forgets: counted now or before, or refused. Those left out
+   * (over the rounds allowed a minute or a day) are sent again later.
    */
-  quizzes: Record<string, { mine: QuizStats; others: QuizStats; reset: string | null }>;
+  counted: string[];
 }
 
 const field = (value: unknown, key: string): unknown =>
@@ -49,30 +70,56 @@ const field = (value: unknown, key: string): unknown =>
 /** An answer's id as quizzes name them: short text. */
 const knownShape = (id: string) => id.length > 0 && id.length <= 64;
 
-/** A request's body, checked: only the site's quizzes, counts that can be. */
-export function parseUpload(body: unknown): Upload | { error: string } {
-  const device = field(body, 'device');
-  if (typeof device !== 'string' || !DEVICE.test(device)) return { error: 'Bad device' };
-  const given = field(body, 'quizzes');
-  const quizzes: Upload['quizzes'] = {};
-  if (given && typeof given === 'object') {
-    for (const [quiz, entry] of Object.entries(given)) {
-      if (!QUIZZES.has(quiz)) continue;
-      const stats = readStats(field(entry, 'stats'), knownShape);
-      const answers = Object.fromEntries(Object.entries(stats.answers).slice(0, MAX_ANSWERS));
-      const seen = field(entry, 'seen');
-      quizzes[quiz] = {
-        stats: { ...stats, answers },
-        seen: typeof seen === 'string' && seen.length <= 40 ? seen : null,
-      };
-    }
+function parseRound(value: unknown): Round | null {
+  const id = field(value, 'id');
+  const quiz = field(value, 'quiz');
+  const limit = field(value, 'limit');
+  const answers = field(value, 'answers');
+  if (typeof id !== 'string' || !ROUND_ID.test(id)) return null;
+  if (typeof quiz !== 'string' || !QUIZZES.has(quiz)) return null;
+  if (typeof limit !== 'string' || !LIMIT_KEYS.includes(limit)) return null;
+  if (!Array.isArray(answers) || answers.length === 0 || answers.length > MAX_QUESTIONS) {
+    return null;
   }
-  const reset = field(body, 'reset');
-  return {
-    device,
-    quizzes,
-    reset: Array.isArray(reset) ? reset.filter((q): q is string => QUIZZES.has(String(q))) : [],
+  const checked = answers.map((entry: unknown) => ({
+    answer: field(entry, 'answer'),
+    correct: field(entry, 'correct'),
+  }));
+  if (
+    !checked.every(
+      (entry): entry is RoundAnswer =>
+        typeof entry.answer === 'string' &&
+        knownShape(entry.answer) &&
+        typeof entry.correct === 'boolean',
+    )
+  ) {
+    return null;
+  }
+  return { id, quiz, limit, answers: checked };
+}
+
+/**
+ * A request's body, checked: only the site's quizzes, rounds that can be. A round that can't is
+ * named as refused (so the browser stops sending it), not counted.
+ */
+export function parseUpload(body: unknown): Upload | { error: string } {
+  const rounds = field(body, 'rounds') ?? [];
+  const reset = field(body, 'reset') ?? [];
+  if (!Array.isArray(rounds) || rounds.length > MAX_ROUNDS) return { error: 'Bad rounds' };
+  if (!Array.isArray(reset)) return { error: 'Bad reset' };
+  const upload: Upload = {
+    reset: [...new Set(reset.filter((q): q is string => QUIZZES.has(String(q))))],
+    rounds: [],
+    refused: [],
   };
+  for (const value of rounds) {
+    const round = parseRound(value);
+    const id = field(value, 'id');
+    if (round) upload.rounds.push(round);
+    // Named back whatever its length: the request's size is limited (MAX_BODY_BYTES).
+    else if (typeof id === 'string') upload.refused.push(id);
+  }
+  return upload;
 }
 
 interface Statement {
@@ -88,13 +135,42 @@ export interface ResultsDb {
   batch(statements: Statement[]): Promise<unknown>;
 }
 
-/** Nothing played: not stored. */
-const isEmpty = (stats: QuizStats) => stats.asked === 0 && stats.rounds === 0;
+/** Only for a round not counted yet: its id is written after its sums, in the same batch. */
+const NOT_COUNTED = 'WHERE NOT EXISTS (SELECT 1 FROM quiz_rounds WHERE user_id = ? AND id = ?)';
+
+/** The statements that add one round to the account's sums, once. */
+function addRound(db: ResultsDb, userId: string, round: Round, at: string): Statement[] {
+  const stats = roundStats(round.answers, round.limit);
+  const once = [userId, round.id];
+  return [
+    db
+      .prepare(
+        `INSERT INTO quiz_totals (user_id, quiz, time_limit, rounds, asked, correct, best)
+         SELECT ?, ?, ?, 1, ?, ?, ? ${NOT_COUNTED}
+         ON CONFLICT (user_id, quiz, time_limit) DO UPDATE SET rounds = rounds + 1,
+           asked = asked + excluded.asked, correct = correct + excluded.correct,
+           best = MAX(best, excluded.best)`,
+      )
+      .bind(userId, round.quiz, round.limit, stats.asked, stats.right, stats.best, ...once),
+    ...Object.entries(stats.answers).map(([answer, { asked, missed }]) =>
+      db
+        .prepare(
+          `INSERT INTO quiz_answers (user_id, quiz, answer, asked, missed)
+           SELECT ?, ?, ?, ?, ? ${NOT_COUNTED}
+           ON CONFLICT (user_id, quiz, answer) DO UPDATE SET asked = asked + excluded.asked,
+             missed = missed + excluded.missed`,
+        )
+        .bind(userId, round.quiz, answer, asked, missed, ...once),
+    ),
+    db
+      .prepare('INSERT OR IGNORE INTO quiz_rounds (user_id, id, counted_at) VALUES (?, ?, ?)')
+      .bind(userId, round.id, at),
+  ];
+}
 
 /**
- * Applies a browser's request for this account: resets first, then its results (except of a
- * quiz reset since the browser last heard: it clears its own and sends them again), and answers
- * with every quiz's other devices' results.
+ * Applies a browser's request for this account, in one batch (D1 runs it as one transaction):
+ * resets first, then its rounds, each once; answers with the account's results, every quiz.
  */
 export async function syncResults(
   db: ResultsDb,
@@ -103,74 +179,72 @@ export async function syncResults(
   now: Date,
 ): Promise<Answer> {
   const at = now.toISOString();
-  const writes: Statement[] = upload.reset.flatMap((quiz) => [
-    db.prepare('DELETE FROM quiz_progress WHERE user_id = ? AND quiz = ?').bind(userId, quiz),
-    db
-      .prepare('INSERT OR REPLACE INTO quiz_resets (user_id, quiz, reset_at) VALUES (?, ?, ?)')
-      .bind(userId, quiz, at),
-  ]);
+  const dayBefore = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const [today] = (
+    await db
+      .prepare('SELECT COUNT(*) AS n FROM quiz_rounds WHERE user_id = ? AND counted_at > ?')
+      .bind(userId, dayBefore)
+      .all<{ n: number }>()
+  ).results;
+  const rounds = upload.rounds.slice(0, Math.max(0, DAILY_ROUNDS - (today?.n ?? 0)));
+  const writes: Statement[] = [
+    ...upload.reset.flatMap((quiz) =>
+      ['quiz_totals', 'quiz_answers'].map((table) =>
+        db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND quiz = ?`).bind(userId, quiz),
+      ),
+    ),
+    ...rounds.flatMap((round) => addRound(db, userId, round, at)),
+  ];
   if (writes.length > 0) await db.batch(writes);
 
-  const [{ results: rows }, { results: resetRows }] = await Promise.all([
+  const [{ results: totals }, { results: answers }] = await Promise.all([
     db
-      .prepare('SELECT quiz, device, stats FROM quiz_progress WHERE user_id = ?')
+      .prepare(
+        'SELECT quiz, time_limit, rounds, asked, correct, best FROM quiz_totals WHERE user_id = ?',
+      )
       .bind(userId)
-      .all<{ quiz: string; device: string; stats: string }>(),
+      .all<{
+        quiz: string;
+        time_limit: string;
+        rounds: number;
+        asked: number;
+        correct: number;
+        best: number;
+      }>(),
     db
-      .prepare('SELECT quiz, reset_at FROM quiz_resets WHERE user_id = ?')
+      .prepare('SELECT quiz, answer, asked, missed FROM quiz_answers WHERE user_id = ?')
       .bind(userId)
-      .all<{ quiz: string; reset_at: string }>(),
+      .all<{ quiz: string; answer: string; asked: number; missed: number }>(),
   ]);
-  const resets = new Map(resetRows.map((row) => [row.quiz, row.reset_at]));
-
-  const updates: Statement[] = [];
-  for (const [quiz, { stats, seen }] of Object.entries(upload.quizzes)) {
-    // Just signed in: the browser takes its row back before sending anything.
-    if (seen === null) continue;
-    const reset = resets.get(quiz);
-    // Synced before, and cleared since: the browser clears its own and sends them again.
-    if (reset !== undefined && seen < reset) continue;
-    const mine = rows.find((row) => row.quiz === quiz && row.device === upload.device);
-    const json = JSON.stringify(stats);
-    if (mine?.stats === json || (!mine && isEmpty(stats))) continue;
-    const devices = rows.filter((row) => row.quiz === quiz).length;
-    if (!mine && devices >= MAX_DEVICES) {
-      updates.push(
-        db
-          .prepare(
-            `DELETE FROM quiz_progress WHERE user_id = ? AND quiz = ? AND device =
-             (SELECT device FROM quiz_progress WHERE user_id = ? AND quiz = ? ORDER BY updated_at LIMIT 1)`,
-          )
-          .bind(userId, quiz, userId, quiz),
-      );
-    }
-    updates.push(
-      db
-        .prepare(
-          `INSERT INTO quiz_progress (user_id, quiz, device, stats, updated_at) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (user_id, quiz, device) DO UPDATE SET stats = excluded.stats, updated_at = excluded.updated_at`,
-        )
-        .bind(userId, quiz, upload.device, json, at),
-    );
-  }
-  if (updates.length > 0) await db.batch(updates);
-
   const quizzes: Answer['quizzes'] = {};
-  for (const quiz of new Set([...rows.map((row) => row.quiz), ...resets.keys()])) {
-    const sum = (mine: boolean) =>
-      rows
-        .filter((row) => row.quiz === quiz && (row.device === upload.device) === mine)
-        .map((row) => readStats(parseJson(row.stats), knownShape))
-        .reduce(addStats, emptyStats());
-    quizzes[quiz] = { mine: sum(true), others: sum(false), reset: resets.get(quiz) ?? null };
+  for (const quiz of new Set([...totals, ...answers].map((row) => row.quiz))) {
+    // The overall tally is the sum of the time limits'.
+    const byLimit = totals
+      .filter((row) => row.quiz === quiz)
+      .map((row): QuizStats => {
+        const tally = { rounds: row.rounds, asked: row.asked, right: row.correct, best: row.best };
+        return {
+          rounds: row.rounds,
+          asked: row.asked,
+          right: row.correct,
+          best: row.best,
+          answers: {},
+          byLimit: { [row.time_limit]: tally },
+        };
+      })
+      .reduce(addStats, emptyStats());
+    const counts = Object.fromEntries(
+      answers
+        .filter((row) => row.quiz === quiz)
+        .map((row) => [row.answer, { asked: row.asked, missed: row.missed }]),
+    );
+    quizzes[quiz] = readStats({ ...byLimit, answers: counts }, knownShape);
   }
-  return { quizzes };
+  return { quizzes, counted: [...rounds.map((round) => round.id), ...upload.refused] };
 }
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+/** Round ids older than ROUND_IDS_DAYS: deleted by the daily run (src/worker.ts). */
+export async function forgetOldRounds(db: ResultsDb, now: Date): Promise<void> {
+  const before = new Date(now.getTime() - ROUND_IDS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await db.prepare('DELETE FROM quiz_rounds WHERE counted_at < ?').bind(before).all();
 }

@@ -1,105 +1,217 @@
 /**
- * Quiz results in the learner's account (src/server/quiz-results.ts), for a browser signed in
- * (src/lib/account.ts). Signed out, a quiz saves its results in the browser only
- * (`<quiz>-stats`, as before accounts); signed in, in the account (Arye, 2026-11-21: the two never
- * mix, since a shared computer's anonymous results may be someone else's). Signed in, the browser
- * keeps what it played (`<quiz>-stats-account`, its row in the account) and the account's other
- * devices' (`<quiz>-stats-others`), and the quizzes show the two added together (`resultsOf`).
- * Each sync sends this browser's row whole, under its own name (`device`): the account replaces
- * it, so nothing is counted twice. Signing out clears both; the anonymous results show again.
+ * Where a finished round's results go (Arye, 2026-12-02: "end of round results should be only kept
+ * on server"). Signed out, into the browser (`<quiz>-stats`, as before accounts); signed in, to the
+ * account (src/server/quiz-results.ts), and the browser keeps nothing of them once the account has
+ * counted them. A round the account hasn't confirmed yet (offline, an error) waits in the browser's
+ * outbox and goes with the next request. Signed in, the quizzes show the account's results as the
+ * page last heard them (in memory only) with the rounds still waiting. The two never mix (Arye,
+ * 2026-11-21: on a shared computer the anonymous results may be someone else's); signing out
+ * forgets the outbox, and the anonymous results show again.
  */
 import { remember, signedInHere } from './account';
 import { forgetSubscription } from './newsletter-status';
-import { addStats, emptyStats, readStats, type QuizStats } from './quiz-stats';
+import {
+  addStats,
+  emptyStats,
+  readStats,
+  roundStats,
+  type QuizStats,
+  type RoundAnswer,
+} from './quiz-stats';
 import { quizKeys, store, stored } from './quiz-storage';
 import { QUIZ_STORAGE } from './quizzes';
 
 const API = '/api/quiz-results/';
-/** This browser's name in the account: random, made once. */
-const DEVICE_KEY = 'device';
-/** The latest reset of each quiz this browser has seen (the account's time). */
-const SEEN_KEY = 'quiz-resets-seen';
+/** Finished rounds the account hasn't confirmed yet. */
+const OUTBOX_KEY = 'quiz-outbox';
 /** Quizzes cleared here whose reset the account hasn't confirmed yet. */
 const PENDING_KEY = 'quiz-resets-pending';
-/** Fired on `document` when the account's results have arrived. */
+/** A random name for this sign-in in this browser, forgotten on signing out. */
+const SESSION_KEY = 'quiz-session';
+/** Rounds in one request (MAX_ROUNDS in src/server/quiz-results.ts). */
+const MAX_ROUNDS = 10;
+/** Fired on `document` when the results shown changed: the account's arrived, or were cleared. */
 export const SYNCED_EVENT = 'quiz-results-synced';
 
-/** The account's own rows: kept whole, whatever answers they name. */
-const any = () => true;
 const QUIZZES = Object.values(QUIZ_STORAGE).map((quiz) => quiz.storage);
-const othersKey = (quiz: string) => `${quizKeys(quiz).stats}-others`;
-const accountKey = (quiz: string) => `${quizKeys(quiz).stats}-account`;
+/** What the browser kept while signed in before 2026-12-02: no longer used. */
+const EARLIER_KEYS = [
+  ...QUIZZES.flatMap((quiz) => [
+    `${quizKeys(quiz).stats}-account`,
+    `${quizKeys(quiz).stats}-others`,
+  ]),
+  'device',
+  'quiz-resets-seen',
+];
 
-/** Where a quiz saves this browser's results now: in its row of the account if signed in. */
-export const ownKey = (quiz: string): string =>
-  signedInHere() ? accountKey(quiz) : quizKeys(quiz).stats;
+/** A finished round waiting to be sent (Round in src/server/quiz-results.ts). */
+interface Round {
+  id: string;
+  quiz: string;
+  limit: string;
+  answers: RoundAnswer[];
+}
 
-/** The account's other devices' results of a quiz, as last heard (none if not signed in). */
-export const othersOf = (quiz: string, known: (id: string) => boolean): QuizStats =>
-  signedInHere() ? readStats(stored(othersKey(quiz)), known) : emptyStats();
+/** The account's results as this page last heard them; null until they arrive. */
+let account: Record<string, unknown> | null = null;
+/** Whether the latest request for them failed (the page shows that, not a wait). */
+let failed = false;
 
-/** What the learner sees: this browser's results now, and the account's other devices'. */
-export const resultsOf = (quiz: string, known: (id: string) => boolean): QuizStats =>
-  addStats(readStats(stored(ownKey(quiz)), known), othersOf(quiz, known));
-
-function device(): string {
-  const saved = stored(DEVICE_KEY);
-  if (typeof saved === 'string' && /^[\w-]{22}$/.test(saved)) return saved;
+/** Random text for a name: 22 characters, URL-safe. */
+function randomName(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const made = btoa(String.fromCodePoint(...bytes))
+  return btoa(String.fromCodePoint(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .slice(0, 22);
-  store(DEVICE_KEY, made);
+}
+
+function session(): string {
+  const saved = stored(SESSION_KEY);
+  if (typeof saved === 'string' && saved.length === 22) return saved;
+  const made = randomName();
+  store(SESSION_KEY, made);
   return made;
 }
 
-/**
- * The latest reset of each quiz this browser has seen in the account it syncs with ('' for none),
- * or null before its first sync since signing in: then it takes its row back from the account
- * before sending anything. Forgotten on signing out.
- */
-function seenResets(): Record<string, string> | null {
-  const saved = stored(SEEN_KEY);
-  if (!saved || typeof saved !== 'object') return null;
-  return Object.fromEntries(
-    Object.entries(saved).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string',
-    ),
+/** A round as the browser saved it: anything else (changed by hand) is left out. */
+function isRound(value: unknown): value is Round {
+  const answers = field(value, 'answers');
+  return (
+    typeof field(value, 'id') === 'string' &&
+    QUIZZES.includes(String(field(value, 'quiz'))) &&
+    typeof field(value, 'limit') === 'string' &&
+    Array.isArray(answers) &&
+    answers.every(
+      (entry: unknown) =>
+        typeof field(entry, 'answer') === 'string' && typeof field(entry, 'correct') === 'boolean',
+    )
   );
 }
 
-/** Resets not yet confirmed by the account: kept, so one made offline is sent later. */
-function pendingResets(): string[] {
+function outbox(): Round[] {
+  const saved = stored(OUTBOX_KEY);
+  return Array.isArray(saved) ? saved.filter(isRound) : [];
+}
+
+/**
+ * Resets not yet confirmed by the account: kept, so one made offline is sent later. Each has its
+ * own id, so a reset made again while the first is on its way isn't taken as confirmed with it.
+ */
+function pendingResets(): { quiz: string; id: string }[] {
   const saved = stored(PENDING_KEY);
-  return Array.isArray(saved) ? saved.filter((q): q is string => QUIZZES.includes(String(q))) : [];
+  return Array.isArray(saved)
+    ? saved.flatMap((entry: unknown) => {
+        const quiz = field(entry, 'quiz');
+        const id = field(entry, 'id');
+        return typeof quiz === 'string' && QUIZZES.includes(quiz) && typeof id === 'string'
+          ? [{ quiz, id }]
+          : [];
+      })
+    : [];
+}
+
+const field = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' ? Reflect.get(value, key) : undefined;
+
+const changed = () => document.dispatchEvent(new CustomEvent(SYNCED_EVENT));
+
+/**
+ * What the learner sees of a quiz: signed out, this browser's results; signed in, the account's
+ * with the rounds still waiting to be sent, or null until the account's have arrived (or if
+ * they couldn't: `resultsFailed`).
+ */
+export function resultsOf(quiz: string, known: (id: string) => boolean): QuizStats | null {
+  if (!signedInHere()) return readStats(stored(quizKeys(quiz).stats), known);
+  if (!account) return null;
+  return outbox()
+    .filter((round) => round.quiz === quiz)
+    .map((round) => readStats(roundStats(round.answers, round.limit), known))
+    .reduce(addStats, readStats(account[quiz], known));
+}
+
+/** Signed in, and the account's results couldn't be had: the page says so. */
+export const resultsFailed = (): boolean => signedInHere() && !account && failed;
+
+/** A finished round, where it belongs now: the browser's results, or the account's. */
+export function recordRound(quiz: string, answers: readonly RoundAnswer[], limit: string): void {
+  if (answers.length === 0) return;
+  if (!signedInHere()) {
+    const key = quizKeys(quiz).stats;
+    store(
+      key,
+      addStats(
+        readStats(stored(key), () => true),
+        roundStats(answers, limit),
+      ),
+    );
+    changed();
+    return;
+  }
+  store(OUTBOX_KEY, [...outbox(), { id: randomName(), quiz, limit, answers: [...answers] }]);
+  changed();
+  void syncResults();
+}
+
+/**
+ * A quiz's results cleared: signed out, this browser's; signed in, the account's (on every
+ * device), with its rounds still waiting, leaving the anonymous ones alone.
+ */
+export function clearResults(quiz: string): void {
+  if (!signedInHere()) {
+    store(quizKeys(quiz).stats, emptyStats());
+    changed();
+    return;
+  }
+  store(
+    OUTBOX_KEY,
+    outbox().filter((round) => round.quiz !== quiz),
+  );
+  store(PENDING_KEY, [...pendingResets(), { quiz, id: randomName() }]);
+  if (account) account = { ...account, [quiz]: emptyStats() };
+  changed();
+  void syncResults();
 }
 
 let running: Promise<void> | undefined;
+/** Whether this page has removed what earlier versions kept. */
+let tidied = false;
 let again = false;
-/** Passes of one sync at most: a reset seen sends again once; storage that fails can't loop. */
-const MAX_PASSES = 3;
+/** Passes of one sync at most: a full outbox sends in turn; storage that fails can't loop. */
+const MAX_PASSES = 5;
 
 /**
- * Sends this browser's results and takes the account's, if signed in here; otherwise nothing.
- * `reset`: quizzes the learner just cleared (on every device). One sync at a time; a call during
- * one runs once more after it. Failures are quiet: the results stay here and go with the next.
+ * Sends the rounds waiting and the resets, and takes the account's results, if signed in here;
+ * otherwise nothing. One at a time; a call during one runs once more after it. Failures are quiet:
+ * the rounds wait for the next.
  */
-export function syncResults(reset: readonly string[] = []): Promise<void> {
+export function syncResults(): Promise<void> {
   if (!signedInHere()) return Promise.resolve();
-  if (reset.length > 0) store(PENDING_KEY, [...new Set([...pendingResets(), ...reset])]);
   if (running) {
     again = true;
     return running;
+  }
+  if (!tidied) {
+    tidied = true;
+    for (const key of EARLIER_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Storage blocked: nothing was kept.
+      }
+    }
   }
   running = (async () => {
     let passes = 0;
     do {
       again = false;
       passes += 1;
-      // One after another: each sends what the one before it changed.
+      // One after another: each sends what the one before it left.
       // oxlint-disable-next-line eslint/no-await-in-loop
-      await syncOnce().catch(() => undefined);
+      await syncOnce().catch(() => {
+        failed = true;
+        changed();
+      });
     } while (again && passes < MAX_PASSES);
     running = undefined;
   })();
@@ -107,29 +219,21 @@ export function syncResults(reset: readonly string[] = []): Promise<void> {
 }
 
 async function syncOnce(): Promise<void> {
-  const known = seenResets();
-  const me = device();
-  const seen = known ?? {};
-  const reset = pendingResets();
-  const quizzes = Object.fromEntries(
-    QUIZZES.map((quiz) => [
-      quiz,
-      { stats: stored(accountKey(quiz)), seen: known ? (seen[quiz] ?? '') : null },
-    ]),
-  );
+  const me = session();
+  const rounds = outbox().slice(0, MAX_ROUNDS);
+  const resets = pendingResets();
   const res = await fetch(API, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ device: me, quizzes, reset }),
+    body: JSON.stringify({ rounds, reset: [...new Set(resets.map(({ quiz }) => quiz))] }),
   });
   // The answer is of this sign-in, unless signed out meanwhile, or out and in again (here or in
-  // another tab): signing out forgot this browser's name. An earlier sign-in's answer would write
-  // its resets seen back (the next sync would then send this browser's empty row over the
-  // account's instead of taking it back), its other devices' results (maybe another account's),
-  // and drop resets the new sign-in has yet to send.
-  const current = () => signedInHere() && stored(DEVICE_KEY) === me;
+  // another tab): signing out forgot its name. An earlier sign-in's answer would show its
+  // account's results, or sign out the new one.
+  const current = () => signedInHere() && stored(SESSION_KEY) === me;
   if (res.status === 401) {
-    // Signed out elsewhere (or the session ran out): as after signing out here.
+    // Signed out elsewhere (or the session ran out): as after signing out here. Rounds waiting go
+    // with the rest: they were the account's, and the next sign-in may be someone else's.
     if (current()) {
       remember(null);
       forgetAccountResults();
@@ -137,74 +241,51 @@ async function syncOnce(): Promise<void> {
     }
     return;
   }
+  if (res.status === 400 || res.status === 413) {
+    // Refused as they are (an earlier version's, or changed by hand): never to be counted, so they
+    // don't hold up the rest.
+    const sent = new Set(rounds.map((round) => round.id));
+    store(
+      OUTBOX_KEY,
+      outbox().filter((round) => !sent.has(round.id)),
+    );
+  }
   if (!res.ok) throw new Error(`quiz results: ${res.status}`);
-  if (!current()) return;
-  // Confirmed: those resets are done (any made meanwhile stay pending).
-  store(
-    PENDING_KEY,
-    pendingResets().filter((quiz) => !reset.includes(quiz)),
-  );
   const answer: unknown = await res.json();
   if (!current()) return;
-  // Another tab took this browser's row back meanwhile: taking it again would count it twice.
-  const adopt = !known && seenResets() === null;
-  const given = answer && typeof answer === 'object' ? Reflect.get(answer, 'quizzes') : undefined;
-  const fromAccount = given && typeof given === 'object' ? given : {};
-  for (const quiz of QUIZZES) {
-    const entry: unknown = Reflect.get(fromAccount, quiz);
-    const part = (name: string) =>
-      entry && typeof entry === 'object' ? Reflect.get(entry, name) : undefined;
-    const resetAt = part('reset');
-    if (typeof resetAt === 'string' && (seen[quiz] ?? '') < resetAt) {
-      // Cleared on some device since this browser last synced: its row goes too.
-      if (known) {
-        store(accountKey(quiz), emptyStats());
-        again = true; // sent again, now that it knows
-      }
-      seen[quiz] = resetAt;
-    }
-    if (adopt) {
-      // Just signed in: this browser's row as the account kept it, with anything played since.
-      const played = readStats(stored(accountKey(quiz)), any);
-      store(accountKey(quiz), addStats(readStats(part('mine'), any), played));
-      if (played.asked > 0 || played.rounds > 0) again = true;
-    }
-    store(othersKey(quiz), part('others') ?? emptyStats());
-  }
-  store(SEEN_KEY, seen);
-  document.dispatchEvent(new CustomEvent(SYNCED_EVENT));
+  const counted = field(answer, 'counted');
+  const done = new Set(Array.isArray(counted) ? counted.map(String) : []);
+  // Read again: another tab may have added rounds or resets meanwhile.
+  store(
+    OUTBOX_KEY,
+    outbox().filter((round) => !done.has(round.id)),
+  );
+  const sent = new Set(resets.map(({ id }) => id));
+  const waiting = pendingResets().filter(({ id }) => !sent.has(id));
+  store(PENDING_KEY, waiting);
+  const quizzes = field(answer, 'quizzes');
+  account = quizzes && typeof quizzes === 'object' ? { ...quizzes } : {};
+  // Reset since this request left: cleared, as the next one will.
+  for (const { quiz } of waiting) account[quiz] = emptyStats();
+  failed = false;
+  // More waiting than one request takes (not those over the rate of rounds: they wait for later).
+  if (rounds.some((round) => done.has(round.id)) && outbox().length > 0) again = true;
+  changed();
 }
 
 /**
- * A quiz's results cleared: signed out, this browser's; signed in, the account's (on every device,
- * sent with a sync), leaving the anonymous ones alone.
- */
-export function clearResults(quiz: string): void {
-  if (!signedInHere()) {
-    store(quizKeys(quiz).stats, emptyStats());
-    return;
-  }
-  store(accountKey(quiz), emptyStats());
-  store(othersKey(quiz), emptyStats());
-}
-
-/**
- * Signed out: the account's results leave this browser; its anonymous ones show again. Its name
- * goes too, so accounts signed in here one after another aren't tied to one browser.
+ * Signed out: the account's results leave this page, and the rounds not yet sent this browser;
+ * its anonymous ones show again.
  */
 export function forgetAccountResults(): void {
-  for (const key of [
-    ...QUIZZES.map(othersKey),
-    ...QUIZZES.map(accountKey),
-    SEEN_KEY,
-    PENDING_KEY,
-    DEVICE_KEY,
-  ]) {
+  account = null;
+  failed = false;
+  for (const key of [OUTBOX_KEY, PENDING_KEY, SESSION_KEY, ...EARLIER_KEYS]) {
     try {
       localStorage.removeItem(key);
     } catch {
       // Storage blocked: nothing was kept.
     }
   }
-  document.dispatchEvent(new CustomEvent(SYNCED_EVENT));
+  changed();
 }

@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { signedInHere } from '../lib/account';
 import type { QuizStats } from '../lib/quiz-stats';
-import { clearResults, resultsOf, SYNCED_EVENT, syncResults } from '../lib/quiz-sync';
+import {
+  clearResults,
+  resultsFailed,
+  resultsOf,
+  SYNCED_EVENT,
+  syncResults,
+} from '../lib/quiz-sync';
 import { ACCOUNT_URL } from '../lib/urls';
 import type { QuizEntry } from '../lib/quizzes';
 import { playedLimits, QuizResultsTable } from './QuizResultsTable';
@@ -16,15 +22,14 @@ const LINK = 'font-bold';
 const ACTION =
   'cursor-pointer rounded px-2 py-1 text-sm text-slate-600 underline hover:no-underline dark:text-slate-300';
 /** Before this browser's memory is read. */
-const NONE: readonly QuizStats[] = [];
+const NONE: readonly (QuizStats | null)[] = [];
 
 /**
- * What this browser remembers of one quiz's results (src/lib/quiz-storage.ts), with the account's
- * other devices' when signed in (src/lib/quiz-sync.ts). The answers aren't shown here (they are,
- * on the quiz's own start screen), nor the options' level (Arye, 2026-11-16: not for the learner
- * to see).
+ * One quiz's results: this browser's, or the account's when signed in (src/lib/quiz-sync.ts),
+ * null until those arrive. The answers aren't shown here (they are, on the quiz's own start
+ * screen), nor the options' level (Arye, 2026-11-16: not for the learner to see).
  */
-function remembered(storage: string): QuizStats {
+function remembered(storage: string): QuizStats | null {
   return resultsOf(storage, () => false);
 }
 
@@ -41,8 +46,9 @@ function subscribe(changed: () => void): () => void {
 /**
  * The page of all the quizzes ("חידונים"; Arye, 2026-11-15): each one's name, what it asks, and the
  * learner's results so far, for each time limit played apart. Read from this browser once the page
- * loads; before that, and for a quiz not yet played, only its link and description. Below them,
- * where the results are kept (this browser, or the account when signed in), and a way to clear every quiz's results at once (Arye,
+ * loads, or, signed in, from the account once they arrive; before that, and for a quiz not yet
+ * played, only its link and description. Below them, where the results are kept (this browser, or
+ * the account when signed in), and a way to clear every quiz's results at once (Arye,
  * 2026-11-16), asked once more first, as each quiz's own reset is: the same results (not the
  * levels or the choices made on the start screens).
  */
@@ -50,7 +56,10 @@ export const QuizSummary: React.FC<{ quizzes: readonly QuizLink[] }> = ({ quizze
   // Read as an outside store: this browser's memory, and again if another tab changes it; the same
   // array while nothing changed, as useSyncExternalStore needs. Nothing while the page is built
   // (Preact's useSyncExternalStore has no server snapshot): the built page has only the links.
-  const latest = useRef<{ key: string; value: readonly QuizStats[] }>({ key: '', value: NONE });
+  const latest = useRef<{ key: string; value: readonly (QuizStats | null)[] }>({
+    key: '',
+    value: NONE,
+  });
   const memory = useSyncExternalStore(subscribe, () => {
     if (typeof window === 'undefined') return NONE;
     const value = quizzes.map(({ storage }) => remembered(storage));
@@ -67,14 +76,16 @@ export const QuizSummary: React.FC<{ quizzes: readonly QuizLink[] }> = ({ quizze
   const [cleared, setCleared] = useState(false);
   const done = useRef<HTMLParagraphElement>(null);
   // As the tables show them: results kept before they were by time limit (2026-11-15) don't count.
-  const played = memory.map((stats) => playedLimits(stats).length > 0);
+  const played = memory.map((stats) => !!stats && playedLimits(stats).length > 0);
+  const failed = useSyncExternalStore(subscribe, () =>
+    typeof window === 'undefined' ? false : resultsFailed(),
+  );
   const anything = played.some(Boolean);
   function clearAll(): void {
     for (const { storage } of quizzes) {
       clearResults(storage);
     }
-    // On every device of the account too.
-    void syncResults(quizzes.map(({ storage }) => storage));
+    // On every device of the account too, when signed in.
     setConfirming(false);
     setCleared(true);
     // The button pressed goes away: focus to the line that says it was done (always in the page).
@@ -114,7 +125,11 @@ export const QuizSummary: React.FC<{ quizzes: readonly QuizLink[] }> = ({ quizze
       </ul>
       <p className="m-0! mt-6! text-sm! text-slate-600 dark:text-slate-300">
         {account ? (
-          'התוצאות נשמרות בחשבון שלכם, בכל מכשיר שתתחברו ממנו.'
+          failed ? (
+            'לא הצלחנו לטעון את התוצאות מהחשבון שלכם. נסו לטעון את הדף מחדש.'
+          ) : (
+            'התוצאות נשמרות בחשבון שלכם, בכל מכשיר שתתחברו ממנו.'
+          )
         ) : (
           <>
             התוצאות נשמרות רק בדפדפן הזה. כדי לשמור את התוצאות שלכם בכל מכשיר,{' '}

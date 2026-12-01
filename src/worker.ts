@@ -25,6 +25,7 @@ import { sentryOptions } from './lib/sentry';
 import { duelRoom } from './server/duel-route';
 import { authApi } from './server/auth-route';
 import { removeExpired } from './server/auth';
+import { forgetOldRounds } from './server/quiz-results';
 
 export { QuizDuel } from './server/quiz-duel';
 
@@ -129,6 +130,8 @@ export default Sentry.withSentry(() => sentryOptions(PUBLIC_SENTRY_DSN), {
       await backupDatabase(env.DB, env.BACKUPS, now);
       // After the backup, which leaves these tables out anyway.
       await removeExpired(env.DB, now);
+      // Round ids kept against counting a round twice: no longer needed after 30 days.
+      await forgetOldRounds(env.DB, now);
     } catch (error) {
       alert(context, 'backup', String(error));
       // Rethrown so the run is recorded as failed (with the error) in the Worker logs.

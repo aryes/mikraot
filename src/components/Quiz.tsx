@@ -18,15 +18,15 @@ import {
   type WordList,
 } from '../lib/quiz';
 import type { DuelRound, DuelView } from '../lib/duel';
+import { limitKey, type QuizStats } from '../lib/quiz-stats';
 import {
-  addStats,
-  emptyStats,
-  readStats,
-  recordAnswer,
+  clearResults,
   recordRound,
-  type QuizStats,
-} from '../lib/quiz-stats';
-import { clearResults, othersOf, ownKey, SYNCED_EVENT, syncResults } from '../lib/quiz-sync';
+  resultsFailed,
+  resultsOf,
+  SYNCED_EVENT,
+  syncResults,
+} from '../lib/quiz-sync';
 import { quizKeys, savedLevel, store, stored } from '../lib/quiz-storage';
 import { QUIZZES_PAGE } from '../lib/quizzes';
 import { track } from '../scripts/analytics';
@@ -438,10 +438,13 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
   const [started, setStarted] = useState(false);
   /** The time now, kept while a timed question runs, for its clock. */
   const [now, setNow] = useState(() => Date.now());
-  /** The learner's results so far (Arye, 2026-11-10), shown on the start screen. */
-  const [stats, setStats] = useState<QuizStats>(emptyStats);
-  /** The account's other devices' results, when signed in (src/lib/quiz-sync.ts): shown added. */
-  const [others, setOthers] = useState<QuizStats>(emptyStats);
+  /**
+   * The learner's results so far (Arye, 2026-11-10), shown on the start screen: this browser's, or
+   * the account's when signed in (src/lib/quiz-sync.ts); null until those arrive.
+   */
+  const [stats, setStats] = useState<QuizStats | null>(null);
+  /** Signed in, and the account's results couldn't be had: the start screen says so. */
+  const [statsFailed, setStatsFailed] = useState(false);
   const next = useRef<HTMLButtonElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const result = useRef<HTMLDivElement>(null);
@@ -525,8 +528,7 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
         );
         setLetter(oneLetter);
         const ids: readonly string[] = config.kind.ids;
-        setStats(readStats(stored(ownKey(config.storage)), (id) => ids.includes(id)));
-        setOthers(othersOf(config.storage, (id) => ids.includes(id)));
+        setStats(resultsOf(config.storage, (id) => ids.includes(id)));
         void syncResults();
         setRound(newRound(config, data, level, oneLetter));
       })
@@ -554,14 +556,13 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
     else result.current?.focus();
   }, [round, started]);
 
-  // The account's results arrived (the other devices', and this browser's row), signing out
-  // brought back the anonymous ones, or another tab changed them (or signed in or out).
+  // A round recorded, the account's results arrived, signing out brought back the anonymous ones,
+  // or another tab changed them (or signed in or out).
   useEffect(() => {
     const ids: readonly string[] = config.kind.ids;
-    const known = (id: string) => ids.includes(id);
     const update = () => {
-      setOthers(othersOf(config.storage, known));
-      setStats(readStats(stored(ownKey(config.storage)), known));
+      setStats(resultsOf(config.storage, (id) => ids.includes(id)));
+      setStatsFailed(resultsFailed());
     };
     document.addEventListener(SYNCED_EVENT, update);
     addEventListener('storage', update);
@@ -570,21 +571,6 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
       removeEventListener('storage', update);
     };
   }, [config]);
-
-  /**
-   * The stats changed from their latest saved value, where they belong now: another tab may have
-   * signed in or out since this one read them, and an account's results never go into the
-   * anonymous ones, or the other way round.
-   */
-  function saveStats(change: (stats: QuizStats) => QuizStats): void {
-    const ids: readonly string[] = config.kind.ids;
-    const known = (id: string) => ids.includes(id);
-    const key = ownKey(config.storage);
-    const updated = change(readStats(stored(key), known));
-    store(key, updated);
-    setStats(updated);
-    setOthers(othersOf(config.storage, known));
-  }
 
   function chooseLimit(value: number | null): void {
     setLimit(value);
@@ -646,7 +632,17 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
       run: correct ? round.run + 1 : 0,
       cheer: cheer(config.kind, question.answer, id),
     });
-    saveStats((current) => recordAnswer(current, question.answer, correct, limit));
+    // The round's results count once it is finished (Arye, 2026-12-02): its last answer given.
+    if (round.index === round.questions.length - 1) {
+      const results = [...round.results, correct];
+      recordRound(
+        config.storage,
+        round.questions
+          .slice(0, results.length)
+          .map((asked, i) => ({ answer: asked.answer, correct: results[i] === true })),
+        limitKey(limit),
+      );
+    }
     if (inDuel) duel.answer(round.index, id);
     const updated = nextLevel(progress.level, progress.streak, correct);
     setProgress(updated);
@@ -685,9 +681,6 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
         ...(config.letter && { letter: atLetter ? 'yes' : 'no' }),
       });
       if (round.score === round.questions.length) celebrate();
-      saveStats((current) => recordRound(current, round.score, limit));
-      // After the state's update has stored them.
-      setTimeout(() => void syncResults(), 0);
     }
     setRound({
       ...round,
@@ -930,21 +923,28 @@ export const Quiz: React.FC<{ config: QuizConfig }> = ({ config }) => {
             לשחק עם חברים
           </button>
         )}
-        <QuizStatsPanel
-          stats={addStats(stats, others)}
-          size={round.questions.length}
-          // A name as in an option's button; a question of its own (it adds nothing to the name).
-          name={(id) => config.name(id, { answer: '', key: '', group: '', item: { w: '' } }, true)}
-          onReset={() => {
-            saveStats(emptyStats);
-            clearResults(config.storage);
-            setOthers(emptyStats());
-            // On every device of the account too.
-            setTimeout(() => void syncResults([config.storage]), 0);
-            // The panel goes away with the button pressed: focus to the start.
-            begin.current?.focus();
-          }}
-        />
+        {/* Signed in, nothing until the account's results arrive. */}
+        {statsFailed && (
+          <p className="m-0! text-center text-sm! text-slate-600 dark:text-slate-300">
+            לא הצלחנו לטעון את התוצאות שלכם מהחשבון.
+          </p>
+        )}
+        {stats && (
+          <QuizStatsPanel
+            stats={stats}
+            size={round.questions.length}
+            // A name as in an option's button; a question of its own (it adds nothing to the name).
+            name={(id) =>
+              config.name(id, { answer: '', key: '', group: '', item: { w: '' } }, true)
+            }
+            onReset={() => {
+              // On every device of the account too, when signed in.
+              clearResults(config.storage);
+              // The panel goes away with the button pressed: focus to the start.
+              begin.current?.focus();
+            }}
+          />
+        )}
         {/* Every quiz, with the learner's results in each (Arye, 2026-11-15). */}
         <p className="m-0! text-center text-sm!">
           <a href={encodeURI(QUIZZES_PAGE)}>לכל החידונים והתוצאות שלכם</a>
