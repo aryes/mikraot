@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { devVar } from './dev-vars';
 import { LOCAL_ONLY } from './tags';
 
@@ -130,6 +130,7 @@ test(
     const email = address('two-devices');
     await page.goto(await askForLink(page, email));
     await expect(page.getByText(`מחוברים בתור:${email}`)).toBeVisible(ANSWERED);
+    const rowSaved = page.waitForResponse((response) => sentRow(response.request(), 2), ANSWERED);
     await page.evaluate(
       (saved) => localStorage.setItem('trope-quiz-stats-account', saved),
       played(2),
@@ -139,12 +140,17 @@ test(
     await expect(roundsOn(page)).toHaveText('2', ANSWERED);
 
     // As just after signing in again: the browser takes its row back from the account, not
-    // sending an empty one over it.
+    // sending an empty one over it. First the account has the row, and the quizzes page is left:
+    // it shows its results before its sync is answered, and that late answer would write
+    // `quiz-resets-seen` back, so the reload would look like a browser that already synced and
+    // send an empty row over the account's.
+    expect((await rowSaved).ok()).toBe(true);
+    await page.goto('/');
     await page.evaluate(() => {
       localStorage.removeItem('trope-quiz-stats-account');
       localStorage.removeItem('quiz-resets-seen');
     });
-    await page.reload();
+    await page.goto(quizzes);
     await expect(roundsOn(page)).toHaveText('2', ANSWERED);
 
     // Another device: the same account (its session), with five rounds played signed out, which
@@ -172,6 +178,17 @@ const played = (rounds: number) => {
   const tally = { rounds, asked: rounds * 10, right: rounds * 7, best: 9 };
   return JSON.stringify({ ...tally, answers: {}, byLimit: { none: tally } });
 };
+/**
+ * A sync (src/lib/quiz-sync.ts) that writes this browser's trope quiz row to the account: one sent
+ * after its first sync since signing in (`seen` known), with that many rounds.
+ */
+const sentRow = (request: Request, rounds: number) => {
+  if (!request.url().endsWith('/api/quiz-results/')) return false;
+  const quiz = field(field(request.postDataJSON(), 'quizzes'), 'trope-quiz');
+  return field(quiz, 'seen') !== null && field(field(quiz, 'stats'), 'rounds') === rounds;
+};
+const field = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' ? Reflect.get(value, key) : undefined;
 const roundsOn = (where: Page) =>
   where
     .getByRole('region', { name: 'התוצאות בזיהוי טעמים' })
