@@ -5,6 +5,9 @@
 /** Where the account page remembers it (src/lib/account.ts). */
 export const SIGNED_IN_KEY = 'signed-in';
 
+/** Where a signed-in browser remembers that its account gets the newsletter (newsletter-status.ts). */
+export const SUBSCRIBED_KEY = 'newsletter-subscribed';
+
 /**
  * The letters the badge shows (src/lib/account-letter.ts): Hebrew, Latin capitals and Arabic, the
  * scripts the site's fonts draw; Arabic without the tatweel (U+0640), a stretching stroke.

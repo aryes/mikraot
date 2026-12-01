@@ -178,3 +178,53 @@ const roundsOn = (where: Page) =>
     .or(where.getByLabel('התוצאות בזיהוי טעמים'))
     .getByRole('cell')
     .nth(1);
+
+test('the newsletter status answers only a signed-in learner', async ({ request }) => {
+  expect((await request.get('/api/newsletter-status/')).status()).toBe(401);
+  // Its session cookie goes with requests from anywhere: only the site's own pages may ask.
+  const fromElsewhere = { headers: { 'Sec-Fetch-Site': 'cross-site' } };
+  expect((await request.get('/api/newsletter-status/', fromElsewhere)).status()).toBe(403);
+});
+
+test(
+  "a signed-in learner's footer says they are subscribed, until they sign out",
+  LOCAL_ONLY,
+  async ({ page }) => {
+    const footer = page.locator('footer');
+    // The account page asks after signing in; locally no address is on a list (no Brevo key).
+    const asked = () =>
+      page.waitForResponse((res) => res.url().endsWith('/api/newsletter-status/'), ANSWERED);
+    const signedIn = asked();
+    await page.goto(await askForLink(page, address('reader')));
+    expect(await (await signedIn).json()).toEqual({ subscribed: false });
+    await expect(footer.getByRole('button', { name: 'הרשמה לעדכונים באימייל' })).toBeVisible();
+    // As the account page keeps it when Brevo says so (src/lib/newsletter-status.ts).
+    const unsubscribe = '/newsletter/unsubscribe/?token=t';
+    await page.evaluate((link) => {
+      localStorage.setItem('newsletter-subscribed', JSON.stringify({ unsubscribe: link }));
+    }, unsubscribe);
+    await page.goto('/');
+    // Marked before the page draws, so the sign-up button never shows (src/lib/account-head.mjs).
+    await expect(page.locator('html')).toHaveAttribute('data-newsletter-subscribed', '');
+    // The form loads once the footer is in view (client:visible).
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer.getByText('רשומים לעדכונים באימייל.')).toBeVisible();
+    await expect(footer.getByRole('link', { name: 'ביטול ההרשמה' })).toHaveAttribute(
+      'href',
+      unsubscribe,
+    );
+    await expect(page.getByRole('button', { name: 'הרשמה לעדכונים באימייל' })).toHaveCount(0);
+    // Signing out forgets it (kept again once the account page has asked, which locally clears it).
+    const again = asked();
+    await page.goto('/account/');
+    await again;
+    await expect(page.locator('html')).not.toHaveAttribute('data-newsletter-subscribed');
+    await page.evaluate((link) => {
+      localStorage.setItem('newsletter-subscribed', JSON.stringify({ unsubscribe: link }));
+    }, unsubscribe);
+    await page.getByRole('button', { name: 'התנתקות' }).click();
+    await expect(page.getByRole('button', { name: 'שלחו לי קישור' })).toBeVisible(ANSWERED);
+    expect(await page.evaluate(() => localStorage.getItem('newsletter-subscribed'))).toBeNull();
+    await expect(footer.getByRole('button', { name: 'הרשמה לעדכונים באימייל' })).toBeVisible();
+  },
+);
