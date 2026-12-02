@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { watchCsp } from './csp';
 
 /**
  * Shows the choices: on phones in the menu (which stays open), on wider screens the header's
@@ -36,10 +37,7 @@ async function choose(page: Page, name: string): Promise<void> {
 test('the light/dark switch: by the device, light or dark, remembered, with the dark photo', async ({
   page,
 }) => {
-  const blocked: string[] = [];
-  page.on('console', (message) => {
-    if (/Content Security Policy|Refused to/.test(message.text())) blocked.push(message.text());
-  });
+  const blocked = watchCsp(page);
   // The front page's photo: which versions the browser asked for (one only, the one shown).
   const photos: string[] = [];
   page.on('request', (request) => {

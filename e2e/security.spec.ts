@@ -1,15 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
+import { watchCsp } from './csp';
 import { LOCAL_ONLY } from './tags';
-
-/** Collects Content-Security-Policy violations reported in the console. */
-function watchCsp(page: Page): string[] {
-  const violations: string[] = [];
-  page.on('console', (message) => {
-    if (/Content Security Policy|Refused to/.test(message.text())) violations.push(message.text());
-  });
-  return violations;
-}
 
 test('answers from the Worker itself carry the same security headers', async ({ request }) => {
   // _headers reaches static files only; src/worker.ts adds them to the rest (read-only requests).
