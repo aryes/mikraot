@@ -39,4 +39,10 @@ describe('excerptOf', () => {
     expect(excerptOf(body, 6)).toBe('בשמחה ובהתרגשות אני מציג את מקראות …');
     expect(excerptOf(body, 50)).toBe('בשמחה ובהתרגשות אני מציג את מקראות [1] ועוד');
   });
+
+  it("keeps trope names (the tag's tradition, or the default) and drops list markers", () => {
+    const body =
+      'הטעם {% trope name="טפחא" nusach="ashkenazi" link=true /%} נקרא {% trope name="טפחא" nusach="sephardi" /%}, וגם {% trope name="מונח" /%}.\n\n- אחד\n1. שניים';
+    expect(excerptOf(body, 50)).toBe('הטעם טִפְּחָ֖א נקרא טַרְחָ֖א, וגם מֻנַּ֣ח. אחד שניים');
+  });
 });
