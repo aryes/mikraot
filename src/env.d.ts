@@ -142,5 +142,5 @@ interface Window {
     remove(widgetId: string): void;
   };
   /** Loads Pagefind's search module; defined by public/scripts/pagefind-loader.js. */
-  loadPagefind?: () => Promise<unknown>;
+  loadPagefind?: (fresh?: boolean) => Promise<unknown>;
 }

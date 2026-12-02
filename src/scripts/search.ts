@@ -32,19 +32,61 @@ function isPagefind(value: unknown): value is Pagefind {
   );
 }
 
-async function importPagefind(): Promise<Pagefind> {
-  const module = await window.loadPagefind?.();
+async function importPagefind(fresh: boolean): Promise<Pagefind> {
+  const module = await window.loadPagefind?.(fresh);
   if (!isPagefind(module)) throw new Error('Pagefind is not available (it exists only in builds)');
   return module;
 }
 
+/**
+ * The build the loaded Pagefind is from: its pagefind-entry.json, which names the index pieces and
+ * is revalidated on each request (the pieces, named by their content, are kept a year). Null while
+ * a copy loads, or when the file didn't answer: then the copy is kept for the page's life.
+ */
+let pagefindBuild: string | null = null;
+/** Copies of Pagefind loaded: after the first, each is a new copy (`fresh`, forgetIfRebuilt). */
+let pagefindLoads = 0;
+/** The check started when the search opens (forgetIfRebuilt): searches wait for it. */
+let rebuildCheck: Promise<void> = Promise.resolve();
+
+async function currentBuild(): Promise<string | null> {
+  try {
+    const response = await fetch('/pagefind/pagefind-entry.json', { cache: 'no-cache' });
+    return response.ok ? await response.text() : null;
+  } catch {
+    return null; // offline: the search shows it
+  }
+}
+
 function loadPagefind(): Promise<Pagefind> {
-  // A failed load is forgotten, so the next search tries again (a dropped connection on a phone).
-  pagefind ??= importPagefind().catch((error: unknown) => {
-    pagefind = null;
-    throw error;
-  });
-  return pagefind;
+  if (pagefind !== null) return pagefind;
+  const fresh = pagefindLoads > 0;
+  pagefindLoads += 1;
+  pagefindBuild = null;
+  const loading = Promise.all([importPagefind(fresh), currentBuild()])
+    .then(([module, build]) => {
+      pagefindBuild = build;
+      return module;
+    })
+    .catch((error: unknown) => {
+      // Forgotten, so the next search tries again (a dropped connection on a phone).
+      if (pagefind === loading) pagefind = null;
+      throw error;
+    });
+  pagefind = loading;
+  return loading;
+}
+
+/**
+ * A page open since before a deploy holds the earlier build's Pagefind, whose index pieces the new
+ * build replaced: Pagefind then finds nothing (a missing index piece is only logged) or fails. So
+ * each time the search opens, if the site was rebuilt since, the next search loads the new one.
+ */
+async function forgetIfRebuilt(): Promise<void> {
+  const loaded = pagefindBuild;
+  if (loaded === null) return; // none loaded, still loading, or its build unknown
+  const build = await currentBuild();
+  if (build !== null && build !== loaded && pagefindBuild === loaded) pagefind = null;
 }
 
 /**
@@ -52,6 +94,7 @@ function loadPagefind(): Promise<Pagefind> {
  * those are few, the pages its other forms find.
  */
 async function find(query: string): Promise<{ results: PagefindResult[]; near: boolean }> {
+  await rebuildCheck;
   const pf = await loadPagefind();
   const exact = (await pf.search(query)).results;
   let found = exact;
@@ -193,7 +236,8 @@ function setUpSearch(dialog: HTMLDialogElement): void {
     if (!dialog.open) dialog.showModal();
     input.select();
     // Start loading while the visitor types (a failure shows on the first search).
-    loadPagefind().catch(() => undefined);
+    rebuildCheck = forgetIfRebuilt();
+    void rebuildCheck.then(() => loadPagefind().catch(() => undefined));
   };
   for (const button of document.querySelectorAll('[data-open-search]')) {
     button.addEventListener('click', open);
