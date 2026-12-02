@@ -1,3 +1,5 @@
+import { SWITCHABLE, TRADITIONS, shortName, trope } from './tropes';
+
 /**
  * The page's path, without leading or trailing slash ('' for the front page). Pages nest under
  * their parents, like WordPress hierarchical permalinks.
@@ -23,11 +25,26 @@ export function urlForPath(path: string): string {
 }
 
 /**
+ * A trope tag's name in plain text: the tradition it names, or else the default one (excerpts go
+ * into feeds and lists as text, where the reader's choice can't apply).
+ */
+function tropeTagText(tag: string): string | undefined {
+  const name = /\bname="([^"]+)"/.exec(tag)?.[1];
+  if (name === undefined) return undefined;
+  const asked = /\bnusach="([^"]+)"/.exec(tag)?.[1];
+  const nusach = TRADITIONS.find((tradition) => tradition === asked);
+  // As TropeName.astro: a named tradition's full name, the default's without its alternative.
+  return nusach ? trope(name)[nusach] : shortName(trope(name)[SWITCHABLE[0]]);
+}
+
+/**
  * Plain-text start of a Markdoc body, like WordPress's excerpts: the first `words` words and " …".
  */
 export function excerptOf(markdoc: string, words: number): string {
   const text = markdoc
-    .replace(/\{%[\s\S]*?%\}/g, ' ') // tags
+    .replace(/\{%\s*trope\s[\s\S]*?%\}/g, (tag) => tropeTagText(tag) ?? ' ')
+    .replace(/\{%[\s\S]*?%\}/g, ' ') // other tags
+    .replace(/^\s*(?:[-+*]|\d+\.)\s+/gm, '') // list markers
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images: keep the text
     .replace(/[*_~`#>|]/g, '')
     .replace(/\\(.)/g, '$1')
