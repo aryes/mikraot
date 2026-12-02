@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { watchCsp } from './csp';
 import { devVar } from './dev-vars';
 import { LOCAL_ONLY } from './tags';
 import { manageToken } from '../src/server/comment-manage';
@@ -1146,10 +1147,7 @@ test('the tradition switch names the tropes in the chosen tradition, and remembe
   });
   await expect(page.locator('.wp-content-rendered table')).toContainText('אֶתְנַחְתָּ֑א');
   // Saved for the next page, applied before it draws (by an inline script the CSP allows).
-  const blocked: string[] = [];
-  page.on('console', (message) => {
-    if (/Content Security Policy|Refused to/.test(message.text())) blocked.push(message.text());
-  });
+  const blocked = watchCsp(page);
   await page.goto('/רשימת-הטעמים/טפחא/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('טַרְחָ֖א', {
     useInnerText: true,
