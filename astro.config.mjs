@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, envField, fontProviders } from 'astro/config';
 import { ACCOUNT_HEAD_HASH } from './src/lib/account-head.mjs';
 import { NUSACH_HEAD_HASH } from './src/lib/nusach-head.mjs';
+import { STALE_PAGE_HEAD_HASH } from './src/lib/stale-page-head.mjs';
 import { THEME_HEAD_HASH, THEME_PICTURE_HASH } from './src/lib/theme-head.mjs';
 
 /**
@@ -89,8 +90,15 @@ export default defineConfig({
         ],
         // The inline scripts applying the reader's tradition (src/lib/nusach-head.mjs), light or
         // dark (src/lib/theme-head.mjs: the page's, and each dark picture's), and marking the page
-        // signed in (src/lib/account-head.mjs).
-        hashes: [NUSACH_HEAD_HASH, THEME_HEAD_HASH, THEME_PICTURE_HASH, ACCOUNT_HEAD_HASH],
+        // signed in (src/lib/account-head.mjs), and reloading a page left by a deploy
+        // (src/lib/stale-page-head.mjs).
+        hashes: [
+          NUSACH_HEAD_HASH,
+          THEME_HEAD_HASH,
+          THEME_PICTURE_HASH,
+          ACCOUNT_HEAD_HASH,
+          STALE_PAGE_HEAD_HASH,
+        ],
       },
     },
   },

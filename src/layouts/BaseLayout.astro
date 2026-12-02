@@ -8,6 +8,7 @@ import { site } from '../lib/site';
 import { isGeneratedOgImage } from '../lib/og';
 import { ACCOUNT_HEAD_SCRIPT } from '../lib/account-head.mjs';
 import { NUSACH_HEAD_SCRIPT } from '../lib/nusach-head.mjs';
+import { STALE_PAGE_HEAD_SCRIPT } from '../lib/stale-page-head.mjs';
 import { THEME_HEAD_SCRIPT } from '../lib/theme-head.mjs';
 import type { Nusach } from '../lib/tropes';
 
@@ -39,6 +40,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
+    <!-- Reloads the page if it asks for an earlier deploy's files (src/lib/stale-page-head.mjs):
+         first, so it listens before the stylesheet and fonts load. -->
+    <script is:inline set:html={STALE_PAGE_HEAD_SCRIPT} />
     <!-- The reader's tradition for trope names, before the page draws (src/lib/nusach-head.mjs). -->
     <script is:inline set:html={NUSACH_HEAD_SCRIPT} />
     <!-- Light or dark (src/styles/global.css): the browser's own colours (form controls, the page
