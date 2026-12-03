@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import menu from '../data/menu.json';
 import tropes from '../data/tropes.json';
+import type { MenuEntry } from '../types';
 import { withoutTitle } from './section-pages';
 import { plainName } from './tropes';
 
@@ -10,6 +12,14 @@ const descriptions = readdirSync(pagesDir).flatMap((file) => {
   const found = /^ {2}description: "?(.*?)"?$/m.exec(readFileSync(new URL(file, pagesDir), 'utf8'));
   return found?.[1] ? [{ file, description: found[1] }] : [];
 });
+/** The lines of the menu's groups without a page (SectionPages.astro shows them as they are). */
+const groupLines = (entries: readonly MenuEntry[]): { file: string; description: string }[] =>
+  entries.flatMap((entry) => [
+    ...(entry.description
+      ? [{ file: `menu.json: ${entry.title}`, description: entry.description }]
+      : []),
+    ...groupLines(entry.children ?? []),
+  ]);
 
 describe('withoutTitle', () => {
   it('drops a leading name, short or long', () => {
@@ -36,8 +46,8 @@ describe('withoutTitle', () => {
 });
 
 // The lines are plain text, which the header's נוסח switch can't change (Arye, 2026-11-30): every
-// page's description (each is a line on its section's page, or may become one) names only tropes
-// whose name is the same in both traditions the switch offers. Not checked: מתג and סגול, also
+// page's description (each is a line on its section's page, or may become one) and every menu
+// group's line names only tropes whose name is the same in both traditions the switch offers. Not checked: מתג and סגול, also
 // niqqud, which is what the descriptions that name them mean, and פסיק, a word on its own (המפסיק);
 // their other names (מעמיד, סגולתא, פסק) are.
 describe('section page lines', () => {
@@ -56,8 +66,13 @@ describe('section page lines', () => {
   });
 
   it('name no trope whose name the נוסח switch changes', () => {
-    for (const { file, description } of descriptions) {
-      const line = withoutTitle(description).replaceAll('־', ' ').replace(/[֑-ׇ]/gu, '');
+    // As the section page shows them: a page's description less its name, a group's line whole.
+    const lines = [
+      ...descriptions.map(({ file, description }) => ({ file, line: withoutTitle(description) })),
+      ...groupLines(menu.items).map(({ file, description }) => ({ file, line: description })),
+    ];
+    for (const { file, line: shown } of lines) {
+      const line = shown.replaceAll('־', ' ').replace(/[֑-ׇ]/gu, '');
       for (const name of changing) {
         // With the letters a word may start with (בטפחא, והאתנחתא).
         const named = new RegExp(`(^|[^א-ת])[ובכלמשה]{0,3}${name}($|[^א-ת])`);

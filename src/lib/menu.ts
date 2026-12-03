@@ -18,6 +18,7 @@ export function flattenMenu(entries: readonly MenuEntry[]): MenuItem[] {
         order: id,
         ...(entry.trope ? { trope: entry.trope } : {}),
         ...(entry.sephardiUrl ? { sephardiUrl: entry.sephardiUrl } : {}),
+        ...(entry.description ? { description: entry.description } : {}),
       });
       add(entry.children ?? [], id);
     }
