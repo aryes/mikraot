@@ -429,6 +429,13 @@
   line-height: 1.2;
   white-space: nowrap; /* "ס / שׂ" on one line */
 }
+/* On phones, where cells are 3 px from their sides (--cell-padding), room for marks that reach
+   past a large letter (the אזלא of "א֨ א֜" touched the cell's edge; Arye, 2026-12-04). */
+@media screen and (max-width: 639.98px) {
+  .wp-content-rendered td.cell-letter {
+    padding-inline: 8px;
+  }
+}
 /* The example under large English letters ("th", then "כמו במילה the"), a little smaller than
    the text: on phones its column is one of six. */
 .wp-content-rendered .cell-example {
