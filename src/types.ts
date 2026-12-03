@@ -4,6 +4,7 @@ export interface MenuEntry {
   trope?: string | undefined;
   url?: string | undefined;
   sephardiUrl?: string | undefined;
+  description?: string | undefined;
   children?: readonly MenuEntry[] | undefined;
 }
 
@@ -20,6 +21,11 @@ export interface MenuItem {
    * Only second-level entries (under a top-level one) honour it: SiteHeader.astro reads it there.
    */
   sephardiUrl?: string;
+  /**
+   * The line under a group without a page on its section's page (SectionPages.astro), where a
+   * page shows its SEO description (Arye, 2026-12-03); not shown for an entry with an address.
+   */
+  description?: string;
   parentId: number;
   order: number;
   children?: MenuItem[];

@@ -598,6 +598,10 @@
   margin: 0;
   border-bottom: 1px solid var(--table-border);
 }
+/* A group without a page heads its pages: no line between it and them, so they read as one block. */
+.wp-content-rendered .section-pages li:has(> .section-pages-group) {
+  border-bottom: none;
+}
 .wp-content-rendered .section-pages li.section-pages-sub {
   margin-inline-start: 1.5rem;
 }
@@ -612,7 +616,7 @@
   display: block;
   font-weight: 700;
 }
-.wp-content-rendered .section-pages-group {
+.wp-content-rendered .section-pages-group .section-pages-title {
   color: var(--content-heading);
 }
 /* Only the title is underlined on hover, not the line under it (content links underline whole). */

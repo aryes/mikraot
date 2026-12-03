@@ -602,10 +602,13 @@ test('a section page puts only the pages of a group under it, and follows the re
   page,
 }) => {
   await page.goto('/הגיה/');
-  // דגשים has no page: a row, not a link, with its three pages indented after it.
+  // דגשים has no page: a row, not a link, with its line from the menu and its three pages indented
+  // after it.
   const sub = page.locator('.section-pages-sub');
   await expect(sub).toHaveText([/^דגש קל/, /^מפיק/, /^דגש חזק/]);
-  await expect(page.locator('.section-pages-group')).toHaveText('דגשים');
+  await expect(page.locator('.section-pages-group .section-pages-title')).toHaveText('דגשים');
+  await expect(page.locator('.section-pages-group .section-pages-line')).toHaveText(/^מהו הדגש/);
+  await expect(page.locator('.section-pages-group a')).toHaveCount(0);
   // Indented: its pages start (on the right) short of the group's row.
   const group = page
     .locator('.section-pages li')

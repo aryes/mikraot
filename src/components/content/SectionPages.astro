@@ -4,8 +4,9 @@
  * דקדוק…), in the menu's order, each with the line search engines show for it (its SEO
  * description without its leading name, src/lib/section-pages.ts), so the footer's section links
  * lead somewhere (Arye, 2026-11-30). Pages under another entry (דגש קל under the group דגשים, ה׳
- * הידיעה under the page אותיות השימוש) are indented under it; a group without a page is a plain
- * row. Left out of the search index: each line is also on its own page, which a search should find.
+ * הידיעה under the page אותיות השימוש) are indented under it; a group without a page shows its
+ * own line from the menu (`description`, Arye 2026-12-03). Left out of the search index: each line
+ * is also on its own page, which a search should find.
  */
 import { withoutTitle } from '../../lib/section-pages';
 import { getSitePages, menuTree } from '../../lib/site';
@@ -22,13 +23,17 @@ const descriptions = new Map(
 
 interface Row {
   item: MenuItem;
-  /** The page's line; none for a group without a page. */
+  /** The page's line, or a group's own description (menu.json). */
   line: string;
   sub: boolean;
 }
 /** A menu entry and those under it, as rows. */
 const rowsOf = (item: MenuItem, sub = false): Row[] => [
-  { item, line: item.url ? withoutTitle(descriptions.get(item.url) ?? '') : '', sub },
+  {
+    item,
+    line: item.url ? withoutTitle(descriptions.get(item.url) ?? '') : (item.description ?? ''),
+    sub,
+  },
   ...(item.children ?? []).flatMap((child) => rowsOf(child, true)),
 ];
 const rows = (section.children ?? []).flatMap((item) => rowsOf(item));
@@ -45,9 +50,12 @@ const rows = (section.children ?? []).flatMap((item) => rowsOf(item));
           {line && <span class="section-pages-line">{line}</span>}
         </a>
       ) : (
-        <span class="section-pages-title section-pages-group">
-          <MenuTitle item={item} />
-        </span>
+        <div class="section-pages-group">
+          <span class="section-pages-title">
+            <MenuTitle item={item} />
+          </span>
+          {line && <span class="section-pages-line">{line}</span>}
+        </div>
       )}
     </li>
   ))}

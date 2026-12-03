@@ -22,13 +22,21 @@ describe('flattenMenu', () => {
   it('numbers nested entries in order, each with its parent, blank fields left out', () => {
     expect(
       flattenMenu([
-        { title: 'הגיה', url: '', trope: '', children: [{ title: 'מבטא', url: '/מבטא/' }] },
+        {
+          title: 'הגיה',
+          url: '',
+          trope: '',
+          description: '',
+          children: [{ title: 'מבטא', url: '/מבטא/' }],
+        },
         { title: 'שיר', url: '/a/', sephardiUrl: '/b/', trope: 'מונח' },
+        { title: 'פסוקים', description: 'שורה' },
       ]),
     ).toEqual([
       { id: 1, title: 'הגיה', url: null, parentId: 0, order: 1 },
       { id: 2, title: 'מבטא', url: '/מבטא/', parentId: 1, order: 2 },
       { id: 3, title: 'שיר', url: '/a/', parentId: 0, order: 3, trope: 'מונח', sephardiUrl: '/b/' },
+      { id: 4, title: 'פסוקים', url: null, parentId: 0, order: 4, description: 'שורה' },
     ]);
   });
 });

@@ -233,6 +233,10 @@ function menuEntries(label: string, children?: ComponentSchema) {
         description:
           'אם בנוסח ספרדי הכניסה מובילה לעמוד אחר (רק בתת-תפריט הראשון, כמו שיר הטעמים); בדרך כלל ריק',
       }),
+      description: fields.text({
+        label: 'תיאור',
+        description: 'שורה קצרה מתחת לכותרת בעמוד המדור, לכותרת בלי כתובת (לעמוד: תיאור ה-SEO שלו)',
+      }),
       ...(children ? { children } : {}),
     }),
     { label, itemLabel: (props) => props.fields.title.value },
