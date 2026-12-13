@@ -61,16 +61,15 @@ test('an answer button says what it does, and which word it answers', async ({ p
   await expect(label).toHaveText('פתרון');
 });
 
-test('a block explanation keeps its own words', async ({ page }) => {
-  await page.goto('/דגש-קל/');
-  const target = await page
-    .locator('.collapse-toggle-btn', { hasText: 'הראה פתרון' })
-    .first()
-    .getAttribute('data-target');
-  // By its panel, since its words change when it opens.
-  const toggle = page.locator(`.collapse-toggle-btn[data-target="${target}"]`);
+test('a block solution says the same words as an inline one', async ({ page }) => {
+  // Every solution button says "פתרון", then "הסתר" (Arye, 2026-12-13; four pages said
+  // "הראה פתרון" / "החבא פתרון", as on WordPress).
+  await page.goto('/דגש-קל/'); // its one solution is a block, a table of answers
+  const toggle = page.locator('.collapse-toggle-btn').first();
+  const label = toggle.locator('.collapse-label');
+  await expect(label).toHaveText('פתרון');
   await toggle.click();
-  await expect(toggle.locator('.collapse-label')).toHaveText('החבא פתרון');
+  await expect(label).toHaveText('הסתר');
 });
 
 // The fictional comments in e2e/fixtures/comments.sql exist only in the local database.
