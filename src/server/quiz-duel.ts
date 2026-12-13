@@ -21,6 +21,8 @@ import {
   emptyState,
   leave,
   parseMove,
+  PING,
+  PONG,
   refusal,
   ROOM_LIFETIME,
   viewFor,
@@ -30,6 +32,10 @@ import {
 /** The close codes the browsers know (src/components/duel/useDuel.ts): don't reconnect. */
 export const CLOSED = 4000;
 export const REFUSED = 4001;
+/** A learner's connection that carries nothing back (as the browsers name it too). */
+export const STALE = 4002;
+/** A learner's other connection that hasn't pinged for this long is taken for dead. */
+const STALE_AFTER = 25_000;
 const POLICY = 1008;
 /** Learners' connections a room takes at once: a learner may have a second tab, or reconnect. */
 const MAX_SOCKETS = 16;
@@ -66,6 +72,9 @@ export class QuizDuel extends DurableObject {
 
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env);
+    // A learner's ping (useDuel.ts) is answered by the runtime: the room isn't woken (or billed),
+    // and it isn't a move, so it doesn't count among MAX_MOVES.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     // Before any message: the state as it was when the room last went to sleep.
     void ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<DuelState>('state')) ?? emptyState();
@@ -108,6 +117,7 @@ export class QuizDuel extends DurableObject {
         return;
       }
       socket.serializeAttachment({ player, minute, moves } satisfies Attachment);
+      this.closeStale(socket, player);
       // The room's end, set once, when it is opened.
       if (this.state.joined === 0) await this.ctx.storage.setAlarm(Date.now() + ROOM_LIFETIME);
     }
@@ -147,6 +157,20 @@ export class QuizDuel extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       const { player } = attachmentOf(socket);
       if (player) this.send(socket, player);
+    }
+  }
+
+  /**
+   * The learner's other connections that stopped pinging (useDuel.ts pings every 10 seconds): a
+   * phone that reconnected leaves its dead one behind until the network notices, and those would
+   * fill the room's MAX_SOCKETS. One that never pinged yet is left alone: it may be new.
+   */
+  private closeStale(current: WebSocket, player: string): void {
+    const now = Date.now();
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket === current || attachmentOf(socket).player !== player) continue;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket);
+      if (pinged && now - pinged.getTime() > STALE_AFTER) socket.close(STALE, 'No answer');
     }
   }
 
