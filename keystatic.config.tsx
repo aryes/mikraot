@@ -21,11 +21,6 @@ import {
 } from 'lucide-react';
 import { slugFromTitle } from './src/lib/slug';
 
-const collapseSchema = {
-  expandText: fields.text({ label: 'טקסט לפתיחה (ריק = "פתרון")' }),
-  collapseText: fields.text({ label: 'טקסט לסגירה (ריק = "הסתר")' }),
-};
-
 const content = fields.markdoc({
   label: 'תוכן',
   extension: 'mdoc',
@@ -87,13 +82,13 @@ const content = fields.markdoc({
     collapse: mark({
       label: 'ביאור מוסתר',
       icon: <Eye />,
-      schema: collapseSchema,
+      schema: {},
       style: { borderBottom: '1px dashed #8CB65F' },
     }),
     'collapse-block': wrapper({
       label: 'פתרון מוסתר (פסקאות)',
       icon: <Eye />,
-      schema: collapseSchema,
+      schema: {},
     }),
     audio: inline({
       label: 'הקלטה',

@@ -16,8 +16,6 @@ const styled = (/** @type {string} */ element, /** @type {string} */ className) 
 const collapse = (/** @type {boolean} */ inline) => ({
   render: component('./src/components/content/Collapse.astro'),
   attributes: {
-    expandText: { type: String },
-    collapseText: { type: String },
     inline: { type: Boolean, default: inline },
   },
 });

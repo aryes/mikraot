@@ -7,17 +7,15 @@
  * The button says what it does, "פתרון" with an eye (and "הסתר" once open), 32 px tall with a
  * 44 px tap area (the review, Arye 2026-10-20). Screen readers also hear which word it answers
  * ("פתרון ל־יָֽהְצָה"): content.ts copies the text before it into the hidden `.collapse-for`.
- * Open and closed looks follow aria-expanded, so the script only flips that.
+ * Open and closed looks follow aria-expanded, so the script only flips that. The words are the
+ * same on every page (Arye, 2026-12-13: four said "הראה פתרון", as WordPress let each choose).
  */
 interface Props {
-  expandText?: string;
-  collapseText?: string;
   inline?: boolean;
 }
 const { inline = false } = Astro.props;
-// Empty texts too (the editor saves "" for a cleared field).
-const expandText = Astro.props.expandText || 'פתרון';
-const collapseText = Astro.props.collapseText || 'הסתר';
+const expandText = 'פתרון';
+const collapseText = 'הסתר';
 const id = `collapse-${crypto.randomUUID().slice(0, 8)}`;
 const Panel = inline ? 'span' : 'div';
 const eye = 'M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z';
