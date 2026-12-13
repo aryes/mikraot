@@ -47,10 +47,10 @@ function subscribe(changed: () => void): () => void {
  * The page of all the quizzes ("חידונים"; Arye, 2026-11-15): each one's name, what it asks, and the
  * learner's results so far, for each time limit played apart. Read from this browser once the page
  * loads, or, signed in, from the account once they arrive; before that, and for a quiz not yet
- * played, only its link and description. Below them, where the results are kept (this browser, or
- * the account when signed in), and a way to clear every quiz's results at once (Arye,
- * 2026-11-16), asked once more first, as each quiz's own reset is: the same results (not the
- * levels or the choices made on the start screens).
+ * played, only its link and description (no "not played yet": Arye, 2026-12-13). Below them,
+ * where the results are kept (this browser, or the account when signed in), and a way to clear
+ * every quiz's results at once (Arye, 2026-11-16), asked once more first, as each quiz's own reset
+ * is: the same results (not the levels or the choices made on the start screens).
  */
 export const QuizSummary: React.FC<{ quizzes: readonly QuizLink[] }> = ({ quizzes }) => {
   // Read as an outside store: this browser's memory, and again if another tab changes it; the same
@@ -105,20 +105,16 @@ export const QuizSummary: React.FC<{ quizzes: readonly QuizLink[] }> = ({ quizze
                 {title}
               </a>
               <p className="m-0! text-base!">{description}</p>
-              {stats &&
-                (played[i] ? (
-                  // Rounds are of ten (buildRound in src/lib/quiz.ts).
-                  <QuizResultsTable
-                    stats={stats}
-                    size={10}
-                    label={`התוצאות ב${title}`}
-                    cells="[&_td]:text-base! [&_th]:text-base!"
-                  />
-                ) : (
-                  <p className="m-0! mt-1! text-sm! text-slate-600 dark:text-slate-300">
-                    עוד לא שיחקתם.
-                  </p>
-                ))}
+              {/* A quiz not played yet says nothing more (Arye, 2026-12-13: a short card). Rounds
+                  are of ten (buildRound in src/lib/quiz.ts). */}
+              {stats && played[i] && (
+                <QuizResultsTable
+                  stats={stats}
+                  size={10}
+                  label={`התוצאות ב${title}`}
+                  cells="[&_td]:text-base! [&_th]:text-base!"
+                />
+              )}
             </li>
           );
         })}

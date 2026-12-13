@@ -36,7 +36,7 @@ test('the quizzes page lists every quiz, with what this browser remembers of eac
   });
   // The built page has only the links: what was played is this browser's to say.
   const built = await (await page.request.get(PAGE)).text();
-  expect(built).not.toContain('עוד לא שיחקתם');
+  expect(built).not.toContain('<table');
   await page.goto(PAGE);
   const list = page.locator('astro-island ul').first();
   await list.scrollIntoViewIfNeeded();
@@ -62,9 +62,10 @@ test('the quizzes page lists every quiz, with what this browser remembers of eac
 
   const dagesh = list.locator(':scope > li').filter({ hasText: 'דגש חזק או קל' });
   await expect(dagesh.locator('tbody td')).toHaveText(['3 שניות', '1', '100%', '10 מתוך 10']);
-  // A quiz not played yet: its link, and no results.
+  // A quiz not played yet: its link and description, nothing more.
   const niqqud = list.locator(':scope > li').filter({ hasText: 'זיהוי ניקוד' });
-  await expect(niqqud).toContainText('עוד לא שיחקתם.');
+  await expect(niqqud.locator('table')).toHaveCount(0);
+  await expect(niqqud.locator(':scope > *')).toHaveCount(2);
   await expect(page.getByText('התוצאות נשמרות רק בדפדפן הזה.')).toBeVisible();
   await niqqud.getByRole('link', { name: 'זיהוי ניקוד' }).click();
   await expect(page).toHaveURL(new RegExp(`${encodeURI('זיהוי-ניקוד')}/$`, 'u'));
@@ -113,9 +114,9 @@ test('the quizzes page clears every quiz’s results at once, asking first', asy
   // The results only: the level stays, as with each quiz's own reset.
   await page.reload();
   await island.scrollIntoViewIfNeeded();
-  await expect(island.locator(':scope li').filter({ hasText: 'זיהוי טעמים' })).toContainText(
-    'עוד לא שיחקתם.',
-  );
+  await expect(
+    island.locator(':scope li').filter({ hasText: 'זיהוי טעמים' }).locator('table'),
+  ).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('trope-quiz-level'))).toBe('2');
 });
 
