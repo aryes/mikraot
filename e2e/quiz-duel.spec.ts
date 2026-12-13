@@ -71,6 +71,25 @@ test(
     await expect(friend).toContainText('(בשאלה 3)', { timeout: 25_000 });
     expect(connections).toBeGreaterThan(silent);
 
+    // The friend goes to another page: the host sees them not connected, and they get a way back
+    // (Arye, 2026-12-14), straight into the room at their question, without joining again.
+    await guest.goto('/');
+    await expect(friend).toContainText('(לא מחוברים)');
+    const back = guest.getByRole('link', { name: 'חזרה לחידון המשותף' });
+    await back.click();
+    await expect(guestQuiz).toContainText('שאלה 3 מתוך 10');
+    await expect(friend).toContainText('(בשאלה 3)');
+    // In the room, no way back is offered; once their round is answered, none anywhere.
+    await expect(back).toBeHidden();
+    /* oxlint-disable no-await-in-loop -- one question after another */
+    for (let question = 3; question <= 10; question++) {
+      await guestQuiz.locator('.grid button').first().click();
+      await guestQuiz.getByRole('button', { name: /^(לשאלה הבאה|לתוצאה)$/ }).click();
+    } /* oxlint-enable no-await-in-loop */
+    await expect(friend).toContainText('(סיימו)');
+    await guest.goto('/');
+    await expect(guest.locator('[data-duel-return]')).toBeHidden();
+
     // A latecomer can't join a round already started.
     const late = await (await browser.newContext()).newPage();
     await late.goto(link);

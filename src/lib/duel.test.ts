@@ -57,6 +57,9 @@ const started = (): DuelState =>
     ['host-secret', { t: 'answer', index: 0, choice: 'מהפך' }, 5],
   );
 
+/** Both learners connected. */
+const ONLINE = new Set(['host-secret', 'guest-secret']);
+
 describe('a duel room', () => {
   it('makes its opener the host, whose round and start it takes', () => {
     const state = lobby();
@@ -67,11 +70,14 @@ describe('a duel room', () => {
   });
 
   it("shows learners by their number in the room, never by their browser's secret", () => {
-    expect(JSON.stringify(viewFor(started(), 'guest-secret'))).not.toContain('secret');
-    const view = viewFor(started(), 'host-secret');
+    expect(JSON.stringify(viewFor(started(), 'guest-secret', ONLINE))).not.toContain('secret');
+    const view = viewFor(started(), 'host-secret', ONLINE);
     expect(view.you).toBe('1');
     expect(view.host).toBe('1');
     expect(view.players.map((p) => p.id)).toEqual(['1', '2']);
+    // Who is connected now, by number too.
+    const alone = viewFor(started(), 'host-secret', new Set(['host-secret']));
+    expect(alone.players.map((p) => p.online)).toEqual([true, false]);
   });
 
   it('takes answers in order, after the start, checking them itself', () => {
@@ -81,7 +87,7 @@ describe('a duel room', () => {
     expect(apply(state, 'guest-secret', { t: 'answer', index: 5, choice: 'מונח' }, 6)).toBeNull();
     // Someone who knows only a learner's number can't answer in their name.
     expect(apply(state, '2', { t: 'answer', index: 1, choice: 'מונח' }, 6)).toBeNull();
-    const view = viewFor(state, 'host-secret');
+    const view = viewFor(state, 'host-secret', ONLINE);
     expect(view.players[1]).toMatchObject({
       name: 'יוסי',
       score: 1,
@@ -110,7 +116,7 @@ describe('a duel room', () => {
   it('lets a learner leave the lobby, passing the lead on; after the start they stay', () => {
     const left = leave(lobby(), 'host-secret');
     expect(left?.players.map((p) => p.id)).toEqual(['2']);
-    expect(left && viewFor(left, 'guest-secret').host).toBe('2');
+    expect(left && viewFor(left, 'guest-secret', ONLINE).host).toBe('2');
     expect(leave(started(), 'host-secret')).toBeNull();
     // A room its only learner left a moment ago (a reload) is still there to come back to.
     const empty = leave(play(['host-secret', hello('host-secret', 'דנה', true), 0]), 'host-secret');

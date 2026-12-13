@@ -11,6 +11,8 @@
  */
 import type { Question, QuizItem } from './quiz';
 
+/** The address's parameter that names the room (?duel=<room>): the link to share is the page. */
+export const DUEL_PARAM = 'duel';
 /** At most this many learners in a room. */
 export const MAX_PLAYERS = 6;
 /** A name's longest length, in characters. */
@@ -93,6 +95,8 @@ export interface PlayerView {
   results: boolean[];
   /** Whether they answered it before this learner, for each question this learner answered. */
   first: boolean[];
+  /** Whether they have a connection to the room now (Arye, 2026-12-14: one who left looked slow). */
+  online: boolean;
 }
 
 export interface DuelView {
@@ -306,8 +310,11 @@ export function leave(state: DuelState, player: string): DuelState | null {
 /** The room once its time is over: nothing of its learners kept. */
 export const closedState = (): DuelState => ({ ...emptyState(), closed: true });
 
-/** What `player` is shown of the room: the others by their number, never by their secret. */
-export function viewFor(state: DuelState, player: string): DuelView {
+/**
+ * What `player` is shown of the room: the others by their number, never by their secret; `online`,
+ * the secrets of the learners connected to it now.
+ */
+export function viewFor(state: DuelState, player: string, online: ReadonlySet<string>): DuelView {
   const me = state.players.find((p) => p.secret === player);
   const mine = me?.answers ?? [];
   return {
@@ -321,6 +328,7 @@ export function viewFor(state: DuelState, player: string): DuelView {
       score: p.answers.filter((a) => a.correct).length,
       results: p.answers.map((a) => a.correct),
       first: mine.map((a, i) => (p.answers[i]?.at ?? Infinity) < a.at),
+      online: online.has(p.secret),
     })),
   };
 }

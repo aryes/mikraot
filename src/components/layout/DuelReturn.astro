@@ -1,0 +1,36 @@
+---
+/**
+ * The way back to a duel the learner left under way (Arye, 2026-12-14: "a floating rejoin
+ * button"): on every page, at the bottom of the screen, a link to the room's quiz and a button
+ * that forgets it. Hidden until its script (src/scripts/duel-return.ts) finds one to go back to
+ * (src/lib/duel-return.ts), and on the quiz page while the learner is in the room.
+ */
+import { Users, X } from 'lucide-react';
+---
+
+<div
+  hidden
+  data-duel-return
+  class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4 print:hidden"
+>
+  <div class="pointer-events-auto flex items-center gap-1 rounded-2xl bg-brand-strong p-1 text-white shadow-lg ring-1 ring-black/10 dark:ring-white/20">
+    <a
+      data-duel-return-link
+      href="/"
+      class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-bold text-white no-underline hover:bg-brand-deep"
+    >
+      <Users size={20} aria-hidden="true" />
+      חזרה לחידון המשותף
+    </a>
+    <button
+      type="button"
+      data-duel-return-forget
+      aria-label="לא לחזור לחידון המשותף"
+      title="לא לחזור לחידון המשותף"
+      class="inline-flex cursor-pointer items-center rounded-xl p-2.5 text-white hover:bg-brand-deep"
+    >
+      <X size={20} aria-hidden="true" />
+    </button>
+  </div>
+</div>
+<script src="../../scripts/duel-return.ts"></script>

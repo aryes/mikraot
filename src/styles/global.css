@@ -792,6 +792,12 @@ html {
   }
 }
 
+/* While the way back to a duel shows (src/components/layout/DuelReturn.astro), room below the
+   page for it: the footer's last line, or a quiz's buttons, aren't left under it. */
+body:has(> [data-duel-return]:not([hidden])) {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
 /* Footnotes in the content (src/components/content/ContentLink.astro; e.g. שווא נע): the number
    raised and small, without brackets; the divider short and light; the note smaller, its number
    linking back to the text. A note reached from the text is marked for a moment. */
