@@ -8,6 +8,20 @@ test(
   LOCAL_ONLY,
   async ({ browser }) => {
     const host = await (await browser.newContext()).newPage();
+    // The host's connections pass through here, so one can go silent later (a phone asleep).
+    let connections = 0;
+    let silent = 0;
+    await host.routeWebSocket(/\/api\/duel\//, (page) => {
+      connections += 1;
+      const mine = connections;
+      const room = page.connectToServer();
+      page.onMessage((message) => {
+        if (silent !== mine) room.send(message);
+      });
+      room.onMessage((message) => {
+        if (silent !== mine) page.send(message);
+      });
+    });
     await host.goto(QUIZ);
     const hostQuiz = host.locator('astro-island .not-prose');
     await hostQuiz.scrollIntoViewIfNeeded();
@@ -44,6 +58,18 @@ test(
     await hostQuiz.locator('.grid button').first().click();
     await expect(friend.getByLabel(/^(נכון|לא נכון)$/)).toBeVisible();
     await expect(friend.getByLabel('ענו לפניכם')).toBeVisible();
+    // Where the friend is: past the question they answered (Arye, 2026-12-13).
+    await expect(friend).toContainText('(בשאלה 2)');
+    await guestQuiz.getByRole('button', { name: 'לשאלה הבאה' }).click();
+
+    // A connection that dies without closing (a phone asleep): the page finds out, connects
+    // again, and catches up with what the friend did meanwhile.
+    silent = connections;
+    await guestQuiz.locator('.grid button').first().click();
+    await guestQuiz.getByRole('button', { name: 'לשאלה הבאה' }).click();
+    // Its ping unanswered (within 10 + 5 seconds), it connects anew.
+    await expect(friend).toContainText('(בשאלה 3)', { timeout: 25_000 });
+    expect(connections).toBeGreaterThan(silent);
 
     // A latecomer can't join a round already started.
     const late = await (await browser.newContext()).newPage();

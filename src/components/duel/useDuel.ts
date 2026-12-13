@@ -3,11 +3,13 @@
  * room is named in the page's address (?duel=<room>), so the link to share is the page itself.
  * partysocket's ReconnectingWebSocket reopens a dropped connection (a phone switching networks),
  * and the learner says hello again each time, as the same learner (their id stays in the
- * browser).
+ * browser). A connection can also die without closing (a phone asleep, or on another network: the
+ * others' scores then stopped updating, Arye 2026-12-13): it is checked every PING_EVERY, and
+ * opened anew when the room doesn't answer, or when the page is seen again or back online.
  */
 import ReconnectingWebSocket from 'partysocket/ws';
 import { useEffect, useRef, useState } from 'react';
-import type { DuelRound, DuelView, Move } from '../../lib/duel';
+import { PING, PONG, type DuelRound, type DuelView, type Move } from '../../lib/duel';
 
 /** The address's parameter that names the room. */
 export const DUEL_PARAM = 'duel';
@@ -55,8 +57,19 @@ export type DuelStatus =
 /** The room's close codes (src/server/quiz-duel.ts): closed for good, or this learner refused. */
 const CLOSED = 4000;
 const REFUSED = 4001;
-/** Reconnections tried before telling the learner the connection is lost. */
+/**
+ * A connection given up for carrying nothing back (src/server/quiz-duel.ts uses it too): not 1000,
+ * which the room reads as leaving on purpose (before the start, a host would lose the lead).
+ */
+const STALE = 4002;
+/**
+ * Reconnections tried before telling the learner the connection is lost (they start again when
+ * the page is seen again, or back online).
+ */
 const RETRIES = 10;
+/** How often an open connection is checked, and how long the room's answer may take. */
+const PING_EVERY = 10_000;
+const PONG_WITHIN = 5000;
 
 export interface Duel {
   status: DuelStatus;
@@ -127,6 +140,45 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
 
   useEffect(() => () => socket.current?.close(), []);
 
+  // The connection checked: every PING_EVERY, and at once when the page is seen again or back
+  // online (a phone's timers sleep with it); with no answer, or none open, it is opened anew.
+  useEffect(() => {
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const check = (event?: Event) => {
+      const ws = socket.current;
+      if (!ws || document.visibilityState === 'hidden' || waiting !== undefined) return;
+      if (ws.readyState === ws.CONNECTING) return;
+      if (ws.readyState !== ws.OPEN) {
+        // Back on the page or online, waiting for its next try or given up ('lost'): now,
+        // counting tries from the start. Not on the clock, which would keep 'lost' from ever
+        // showing; not a room that closed or refused this learner.
+        if (event && ws.shouldReconnect) ws.reconnect(STALE, 'Back');
+        return;
+      }
+      const answered = () => {
+        clearTimeout(waiting);
+        waiting = undefined;
+      };
+      ws.addEventListener('message', answered, { once: true });
+      waiting = setTimeout(() => {
+        ws.removeEventListener('message', answered);
+        waiting = undefined;
+        // The same socket still: it carried nothing back in time.
+        if (socket.current === ws) ws.reconnect(STALE, 'No answer');
+      }, PONG_WITHIN);
+      ws.send(PING);
+    };
+    const timer = setInterval(() => check(), PING_EVERY);
+    document.addEventListener('visibilitychange', check);
+    addEventListener('online', check);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(waiting);
+      document.removeEventListener('visibilitychange', check);
+      removeEventListener('online', check);
+    };
+  }, []);
+
   const send = (move: Move) => socket.current?.send(JSON.stringify(move));
 
   function connect(name: string, to: string, round?: DuelRound): void {
@@ -156,7 +208,7 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
       else if (event.code !== REFUSED) setStatus(ws.retryCount >= RETRIES ? 'lost' : 'connecting');
     });
     ws.addEventListener('message', (event: MessageEvent) => {
-      if (typeof event.data !== 'string') return;
+      if (typeof event.data !== 'string' || event.data === PONG) return;
       const data = parseMessage(event.data);
       if (!data) return;
       if (data.t === 'refused') {

@@ -91,6 +91,10 @@ interface DurableObjectState {
   blockConcurrencyWhile(callback: () => Promise<void>): Promise<void>;
   acceptWebSocket(socket: WebSocket): void;
   getWebSockets(): WebSocket[];
+  /** A message answered by the runtime itself, without waking the object. */
+  setWebSocketAutoResponse(pair: WebSocketRequestResponsePair): void;
+  /** When the socket's last auto-answered message came, or null if none has. */
+  getWebSocketAutoResponseTimestamp(socket: WebSocket): Date | null;
   storage: {
     get<T>(key: string): Promise<T | undefined>;
     put(key: string, value: unknown): Promise<void>;
@@ -98,6 +102,12 @@ interface DurableObjectState {
     setAlarm(time: number): Promise<void>;
     deleteAll(): Promise<void>;
   };
+}
+
+/** A message and its answer, for DurableObjectState.setWebSocketAutoResponse. */
+// oxlint-disable-next-line typescript/no-extraneous-class -- the runtime's class, as it is
+declare class WebSocketRequestResponsePair {
+  constructor(request: string, response: string);
 }
 
 /** Cloudflare's pair of connected WebSockets: one answered to the browser, one kept. */

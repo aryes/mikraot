@@ -71,11 +71,14 @@
       "namespace_id": "1005",
       "simple": { "limit": 20, "period": 60 },
     },
-    // Quiz duels: at most 10 room connections a minute from one visitor (src/server/duel-route.ts).
+    // Quiz duels: at most 30 room connections a minute from one visitor (src/server/duel-route.ts):
+    // players on one Wi-Fi share an address, and phones reconnect often (10 was too few for a
+    // family's game, Arye 2026-12-13). Each allowed one reaches a room (a Durable Object), so not
+    // many more: one address at the limit all day would use about half the free daily requests.
     {
       "name": "DUEL_RATE_LIMIT",
       "namespace_id": "1015",
-      "simple": { "limit": 10, "period": 60 },
+      "simple": { "limit": 30, "period": 60 },
     },
     // Sign-in links (src/server/auth-route.ts): each sends an email, so at most 20 a minute from one
     // address (a class may share one)...
@@ -193,7 +196,7 @@
       {
         "name": "DUEL_RATE_LIMIT",
         "namespace_id": "1016",
-        "simple": { "limit": 10, "period": 60 },
+        "simple": { "limit": 30, "period": 60 },
       },
       {
         "name": "AUTH_RATE_LIMIT",

@@ -17,6 +17,14 @@ export const MAX_PLAYERS = 6;
 export const MAX_NAME = 20;
 /** The longest message a room reads: ten questions, and their words, are far below it. */
 export const MAX_MESSAGE = 32_000;
+/**
+ * A learner's check that their connection is alive, and the room's answer: a phone that changed
+ * networks or woke from sleep may hold a connection that silently carries nothing (Arye,
+ * 2026-12-13: scores that stopped updating). The runtime answers it without waking the room.
+ */
+export const PING = 'ping';
+export const PONG = 'pong';
+
 /** How long a room lasts, from its opening: then all it holds is deleted. */
 export const ROOM_LIFETIME = 3 * 60 * 60 * 1000;
 
