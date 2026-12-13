@@ -127,9 +127,11 @@ export const DuelLobby: React.FC<{
 };
 
 /**
- * Everyone's score while playing, this learner's first; beside each other learner, on the
- * question asked now, a flash once they answered it (before this learner), and once this learner
- * answered too, whether they were right (the flash staying if they were first).
+ * Everyone's score while playing, this learner's first; beside each other learner, the question
+ * they are on, or that they have finished (Arye, 2026-12-13: a wrong answer, or the next question,
+ * changed nothing on the screen), and on the question asked now, a flash once they answered it
+ * (before this learner), and once this learner answered too, whether they were right (the flash
+ * staying if they were first).
  */
 export const DuelScores: React.FC<{ view: DuelView; index: number; answered: boolean }> = ({
   view,
@@ -147,11 +149,23 @@ export const DuelScores: React.FC<{ view: DuelView; index: number; answered: boo
         <li key={player.id} className="inline-flex items-center gap-1">
           <span className="font-bold">{player.id === view.you ? 'אתם' : player.name}:</span>
           <span>{player.score}</span>
-          {player.id !== view.you && <Status player={player} index={index} answered={answered} />}
+          {player.id !== view.you && (
+            <>
+              <span className="text-slate-600 dark:text-slate-300">
+                {progress(player, view.round?.questions.length ?? 0)}
+              </span>
+              <Status player={player} index={index} answered={answered} />
+            </>
+          )}
         </li>
       ))}
   </ul>
 );
+
+/** Where another learner is in the round: the question they are on, or done. */
+function progress(player: PlayerView, size: number): string {
+  return player.results.length >= size ? '(סיימו)' : `(בשאלה ${player.results.length + 1})`;
+}
 
 /** An icon that says something: named for screen readers, and on hover. */
 const Mark: React.FC<{ Icon: typeof Zap; label: string; colour: string }> = ({
