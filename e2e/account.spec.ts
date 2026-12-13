@@ -161,9 +161,14 @@ test(
     await expect
       .poll(() => phone.evaluate(() => localStorage.getItem('quiz-resets-pending')), ANSWERED)
       .toBe('[]');
+    // The account's results asked for again: none (the page has nothing to show either).
+    const asked = page.waitForResponse(
+      (response) => response.url().includes('/api/quiz-results/') && response.ok(),
+    );
     await page.reload();
+    const answer: unknown = await (await asked).json();
+    expect(answer).toHaveProperty('quizzes', {});
     await expect(page.getByText('התוצאות נשמרות בחשבון שלכם')).toBeVisible(ANSWERED);
-    await expect(page.getByText('עוד לא שיחקתם').first()).toBeVisible(ANSWERED);
     await expect(roundsOn(page)).toHaveCount(0);
 
     // Signing out there: the account's results go, the anonymous ones show again.
