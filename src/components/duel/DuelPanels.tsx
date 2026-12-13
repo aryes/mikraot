@@ -162,9 +162,13 @@ export const DuelScores: React.FC<{ view: DuelView; index: number; answered: boo
   </ul>
 );
 
-/** Where another learner is in the round: the question they are on, or done. */
+/**
+ * Where another learner is in the round: done, not connected now (left, or their phone asleep:
+ * Arye, 2026-12-14), or the question they are on.
+ */
 function progress(player: PlayerView, size: number): string {
-  return player.results.length >= size ? '(סיימו)' : `(בשאלה ${player.results.length + 1})`;
+  if (player.results.length >= size) return '(סיימו)';
+  return !player.online ? '(לא מחוברים)' : `(בשאלה ${player.results.length + 1})`;
 }
 
 /** An icon that says something: named for screen readers, and on hover. */
@@ -216,7 +220,7 @@ export const DuelResults: React.FC<{ view: DuelView; size: number }> = ({ view, 
           </span>
           <span>
             {player.score}
-            {player.results.length < size && ` (בשאלה ${player.results.length + 1})`}
+            {player.results.length < size && ` ${progress(player, size)}`}
           </span>
         </li>
       ))}

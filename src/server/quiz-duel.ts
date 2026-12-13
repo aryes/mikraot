@@ -123,8 +123,9 @@ export class QuizDuel extends DurableObject {
     }
     const next = apply(this.state, player, move, Date.now());
     if (next) await this.save(next);
-    // A hello always gets the room's view, even when it changed nothing (a reconnection).
-    else if (move.t === 'hello') this.send(socket, player);
+    // A hello always gets the room's view, even when it changed nothing (a reconnection); the
+    // others see that the learner is back.
+    else if (move.t === 'hello') this.broadcast();
   }
 
   override async webSocketClose(socket: WebSocket, code: number): Promise<void> {
@@ -136,7 +137,9 @@ export class QuizDuel extends DurableObject {
       .filter((other) => other !== socket && attachmentOf(other).player === player);
     const next =
       player && LEAVING.has(code) && others.length === 0 ? leave(this.state, player) : null;
-    if (next) await this.save(next);
+    if (next) await this.save(next, socket);
+    // Their last connection gone: the others see them no longer connected.
+    else if (player && others.length === 0) this.broadcast(socket);
   }
 
   override async alarm(): Promise<void> {
@@ -151,12 +154,25 @@ export class QuizDuel extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEPT);
   }
 
-  private async save(next: DuelState): Promise<void> {
+  private async save(next: DuelState, closing?: WebSocket): Promise<void> {
     this.state = next;
     await this.ctx.storage.put('state', next);
-    for (const socket of this.ctx.getWebSockets()) {
+    this.broadcast(closing);
+  }
+
+  /** Each learner's view, to each of their connections (but one closing, which is gone). */
+  private broadcast(closing?: WebSocket): void {
+    const sockets = this.ctx.getWebSockets().flatMap((socket) => {
       const { player } = attachmentOf(socket);
-      if (player) this.send(socket, player);
+      return socket !== closing && player ? [{ socket, player }] : [];
+    });
+    const online = new Set(sockets.map(({ player }) => player));
+    for (const { socket, player } of sockets) {
+      try {
+        socket.send(JSON.stringify({ t: 'view', view: viewFor(this.state, player, online) }));
+      } catch {
+        // Closed meanwhile (closeStale, or by the network): the others still get theirs.
+      }
     }
   }
 
@@ -172,10 +188,5 @@ export class QuizDuel extends DurableObject {
       const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket);
       if (pinged && now - pinged.getTime() > STALE_AFTER) socket.close(STALE, 'No answer');
     }
-  }
-
-  /** The learner's own view of the room, to one socket of theirs. */
-  private send(socket: WebSocket, player: string): void {
-    socket.send(JSON.stringify({ t: 'view', view: viewFor(this.state, player) }));
   }
 }

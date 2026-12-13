@@ -2,6 +2,7 @@
 import { Font } from 'astro:assets';
 import '../styles/global.css';
 import SearchDialog from '../components/SearchDialog.astro';
+import DuelReturn from '../components/layout/DuelReturn.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import { site } from '../lib/site';
@@ -123,6 +124,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     </main>
     <SiteFooter />
     <SearchDialog />
+    <DuelReturn />
     <!-- Visitor statistics: Umami (cloud.umami.is, EU data region), without cookies; it counts only
          on mikraot.net, and page addresses without their query or #anchor (src/scripts/analytics.ts). -->
     <script

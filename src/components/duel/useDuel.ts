@@ -9,10 +9,9 @@
  */
 import ReconnectingWebSocket from 'partysocket/ws';
 import { useEffect, useRef, useState } from 'react';
-import { PING, PONG, type DuelRound, type DuelView, type Move } from '../../lib/duel';
+import { DUEL_PARAM, PING, PONG, type DuelRound, type DuelView, type Move } from '../../lib/duel';
+import { duelReturn, duelReturnChanged, forgetDuel, rememberDuel } from '../../lib/duel-return';
 
-/** The address's parameter that names the room. */
-export const DUEL_PARAM = 'duel';
 const PLAYER_KEY = 'quiz-duel-player';
 
 /** 22 random base64url characters (128 bits): a room nobody can guess. */
@@ -140,6 +139,13 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
 
   useEffect(() => () => socket.current?.close(), []);
 
+  // Back in a room whose round this learner left under way (src/lib/duel-return.ts): in again
+  // at once, by the name they joined with, not asked as a newcomer (then no longer 'invited').
+  useEffect(() => {
+    const back = duelReturn();
+    if (room && status === 'invited' && back?.room === room) connect(back.name, room);
+  });
+
   // The connection checked: every PING_EVERY, and at once when the page is seen again or back
   // online (a phone's timers sleep with it); with no answer, or none open, it is opened anew.
   useEffect(() => {
@@ -204,8 +210,11 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
       answers.current.forEach((choice, index) => say({ t: 'answer', index, choice }));
     });
     ws.addEventListener('close', (event: CloseEvent) => {
-      if (event.code === CLOSED) setStatus('gone');
-      else if (event.code !== REFUSED) setStatus(ws.retryCount >= RETRIES ? 'lost' : 'connecting');
+      if (event.code === CLOSED) {
+        setStatus('gone');
+        forgetDuel(to);
+      } else if (event.code !== REFUSED)
+        setStatus(ws.retryCount >= RETRIES ? 'lost' : 'connecting');
     });
     ws.addEventListener('message', (event: MessageEvent) => {
       if (typeof event.data !== 'string' || event.data === PONG) return;
@@ -213,16 +222,27 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
       if (!data) return;
       if (data.t === 'refused') {
         setStatus(data.why === 'gone' ? 'gone' : 'refused');
+        forgetDuel(to);
         return;
       }
       setView(data.view);
-      if (data.view.startedAt !== null && data.view.round && !started.current) {
+      const { round: playing, startedAt } = data.view;
+      // Their round answered, as the room says (not as sent: it may not have arrived): nothing to
+      // come back to.
+      const own = data.view.players.find((entry) => entry.id === data.view.you);
+      if (playing && (own?.results.length ?? 0) >= playing.questions.length) forgetDuel(to);
+      if (startedAt !== null && playing && !started.current) {
         started.current = true;
         if (!startHandler.current(data.view)) {
           ws.close();
           setView(null);
           setStatus('other');
+          forgetDuel(to);
+          return;
         }
+        // A way back while their round is under way (not once they have answered it all).
+        if ((own?.results.length ?? 0) < playing.questions.length)
+          rememberDuel(location.pathname, to, name, startedAt);
       }
     });
     socket.current = ws;
@@ -253,6 +273,8 @@ export function useDuel(onStart: (view: DuelView) => boolean): Duel {
       setView(null);
       setStatus('none');
       history.replaceState(history.state, '', roomUrl(null));
+      // Out of the room's address: a round under way shows its way back (duel-return.ts).
+      duelReturnChanged();
     },
   };
 }
