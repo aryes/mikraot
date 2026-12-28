@@ -123,7 +123,7 @@ jobs:
         with:
           node-version-file: .node-version
       # The CLI alone (the version in package-lock.json), without installing the whole project.
-      - run: npx --yes @argos-ci/cli@6.9.6 finalize --skip-if-empty
+      - run: npx --yes @argos-ci/cli@6.16.2 finalize --skip-if-empty
         env:
           ARGOS_PARALLEL: 'true'
 
